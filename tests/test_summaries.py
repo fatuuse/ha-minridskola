@@ -1,7 +1,7 @@
 """Run with: python3 tests/test_summaries.py (no Home Assistant needed)."""
 import importlib.util
 import pathlib
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 path = pathlib.Path(__file__).parent.parent / "custom_components/minridskola/summaries.py"
 spec = importlib.util.spec_from_file_location("summaries", path)
