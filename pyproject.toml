@@ -1,10 +1,6 @@
 [project]
 name = "minridskola"
-dynamic = [
-    "version",
-    "readme",
-    "description",
-]
+dynamic = ["version"]
 requires-python = ">=3.11"
 
 [dependency-groups]
