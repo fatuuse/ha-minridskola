@@ -3,7 +3,7 @@ import importlib
 import pathlib
 import sys
 import types
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 
 root = pathlib.Path(__file__).parent
 pkg = types.ModuleType("minridskola")
@@ -24,7 +24,7 @@ assert w.place == "Lilla ridhuset" and w.instructor == "Test Lärare"
 assert w.horse is None and w.note is None and w.kind == "TEORI", w
 
 # Tuesday 2026-11-24 -> next Monday is 2026-11-30
-now = datetime(2026, 11, 24, 12, 0, tzinfo=timezone.utc)
+now = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 lessons = summaries.expand_weekly(weekly, now, weeks=2)
 assert [l.start.date().isoformat() for l in lessons] == ["2026-11-30", "2026-12-07"]
 assert lessons[0].end.hour == 18
@@ -72,7 +72,8 @@ print("ok")
 
 
 def test_parse_schools_basic():
-    import html as _html, re as _re
+    import html as _html
+    import re as _re
     sample = (
         "<td onclick=\"SaveLicNr('6334-2705-0934')\"><span class=\"Xe-Fet\">Gustavsbergs Ryttarsällskap</span>, GUSTAVSBERG</td>"
         "<td onclick=\"SaveLicNr('6334-2705-0934')\"><span class=\"Xe-Fet\">Gustavsbergs Ryttarsällskap</span>, GUSTAVSBERG</td>"

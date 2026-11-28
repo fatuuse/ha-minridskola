@@ -1,16 +1,17 @@
 """Run with: python3 tests/test_summaries.py (no Home Assistant needed)."""
 import importlib.util
 import pathlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 path = pathlib.Path(__file__).parent.parent / "custom_components/minridskola/summaries.py"
 spec = importlib.util.spec_from_file_location("summaries", path)
 mod = importlib.util.module_from_spec(spec)
 import sys
+
 sys.modules["summaries"] = mod  # needed for dataclasses
 spec.loader.exec_module(mod)
 
-now = datetime(2026, 1, 5, 12, 0, tzinfo=timezone.utc)
+now = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
 
 
 def lesson(i, start_h, cancelled=False, dur=1):
@@ -27,7 +28,6 @@ assert mod.next_lesson([], now) is None
 print("ok")
 
 # next_update_delay
-from datetime import timedelta
 # No upcoming lessons → idle
 assert mod.next_update_delay([], now, idle=timedelta(hours=24), active=timedelta(minutes=15), lead=timedelta(hours=1)) == timedelta(hours=24)
 
