@@ -1,3 +1,8 @@
+## 0.1.2
+- Snabbare hämtning: lektionsdetaljer cachas i 6 h, historik hämtas en gång per session (i stället för per lektion).
+- Ingen extra request för barnnamn (tas från inloggningssidan).
+- HTTP-timeout höjd till 45 s för serverspikar.
+
 ## 0.1.1
 - Skolistan hämtas från www.minridskola.se (ww2 redirectar till Default.aspx).
 - Tydligare felmeddelande vid nekad inloggning, plus debug-logg av slut-URL.

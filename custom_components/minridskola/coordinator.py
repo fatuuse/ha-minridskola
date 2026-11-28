@@ -21,7 +21,6 @@ from .const import (
 from .errors import AuthError, ConnectError, ParseError
 from .summaries import Lesson, expand_weekly, next_update_delay
 
-
 EXPAND_WEEKS = 8
 
 

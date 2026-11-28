@@ -24,7 +24,6 @@ from .const import (
     PATH_LOGIN_POST,
     PATH_LOGOUT,
     PATH_SCHOOLS,
-    PATH_START,  # children list == start page (one account per child)
     SCHOOLS_BASE_URL,
 )
 from .errors import AuthError, ConnectError, ParseError
