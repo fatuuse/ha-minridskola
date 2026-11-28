@@ -3,7 +3,7 @@ import importlib
 import pathlib
 import sys
 import types
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime
 
 root = pathlib.Path(__file__).parent
 pkg = types.ModuleType("minridskola")
