@@ -200,6 +200,9 @@ class MinRidskolaClient:
     async def async_get_children(self) -> list[Child]:
         """One account = one child (login uses the child's personal number)."""
         await self._ensure_login()
+        if not self._welcome_name:
+            # async_login() always sets this (or raises) on success.
+            raise AuthError("Missing welcome name after sign-in")
         # Stable id without storing the personal number in unique ids.
         child_id = hashlib.sha256((self._username or "").encode()).hexdigest()[:12]
         return [Child(child_id, self._welcome_name)]

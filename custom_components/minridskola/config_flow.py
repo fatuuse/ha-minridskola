@@ -42,7 +42,7 @@ def _select(options: list[tuple[str, str]]) -> SelectSelector:
     )
 
 
-class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):
+class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
     VERSION = 1
 
     def __init__(self) -> None:
