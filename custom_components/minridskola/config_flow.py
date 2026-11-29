@@ -1,4 +1,5 @@
 """Config flow: school -> credentials -> child."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -41,7 +42,7 @@ def _select(options: list[tuple[str, str]]) -> SelectSelector:
     )
 
 
-class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):
+class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
     VERSION = 1
 
     def __init__(self) -> None:
@@ -62,7 +63,9 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     # Step 1: school (list from site; manual entry if the list cannot be read)
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if not self._schools:
             try:
@@ -157,7 +160,9 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     # Step 3: child (only shown if the account exposes several)
-    async def async_step_child(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_child(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         if user_input is not None:
             return await self._async_create(user_input[CONF_CHILD_ID])
         return self.async_show_form(
@@ -176,8 +181,12 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):
 class MinRidskolaOptionsFlow(OptionsFlow):
     """Menu: settings or debug dump."""
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["settings", "debug_dump"])
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id="init", menu_options=["settings", "debug_dump"]
+        )
 
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
@@ -212,7 +221,10 @@ class MinRidskolaOptionsFlow(OptionsFlow):
             client.debug = was_debug
 
         secrets = client.secrets
-        lines = [f"# minridskola debug dump {datetime.now().isoformat()}", f"# result: {error or 'ok'}"]
+        lines = [
+            f"# minridskola debug dump {datetime.now().isoformat()}",
+            f"# result: {error or 'ok'}",
+        ]
         for cap in client.captures:
             lines += [
                 "",

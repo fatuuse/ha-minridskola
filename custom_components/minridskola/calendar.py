@@ -1,4 +1,5 @@
 """Calendar platform: all lessons for the child."""
+
 from __future__ import annotations
 
 from datetime import datetime

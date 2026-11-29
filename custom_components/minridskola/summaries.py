@@ -1,4 +1,5 @@
 """Pure helpers and data models. No Home Assistant imports (testable)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -61,7 +62,9 @@ class WeeklyLesson:
     history: tuple[HistoryEntry, ...] = ()
 
 
-def expand_weekly(weekly: list[WeeklyLesson], now: datetime, weeks: int = 8) -> list[Lesson]:
+def expand_weekly(
+    weekly: list[WeeklyLesson], now: datetime, weeks: int = 8
+) -> list[Lesson]:
     """Expand weekly lessons into dated lessons from today and `weeks` weeks ahead.
 
     Occurrences are limited to the lesson period (from the detail page) when known.
@@ -74,7 +77,9 @@ def expand_weekly(weekly: list[WeeklyLesson], now: datetime, weeks: int = 8) -> 
         for w in weekly:
             if w.weekday != day.weekday():
                 continue
-            if (w.period_start and day < w.period_start) or (w.period_end and day > w.period_end):
+            if (w.period_start and day < w.period_start) or (
+                w.period_end and day > w.period_end
+            ):
                 continue
             result.append(
                 Lesson(
@@ -91,7 +96,9 @@ def expand_weekly(weekly: list[WeeklyLesson], now: datetime, weeks: int = 8) -> 
     return sorted(result, key=lambda l: l.start)
 
 
-def upcoming(lessons: list[Lesson], now: datetime, days: int | None = None) -> list[Lesson]:
+def upcoming(
+    lessons: list[Lesson], now: datetime, days: int | None = None
+) -> list[Lesson]:
     """Return non-cancelled lessons that have not ended, sorted by start."""
     result = [l for l in lessons if not l.cancelled and l.end > now]
     if days is not None:

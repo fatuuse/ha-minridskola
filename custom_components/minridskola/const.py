@@ -1,4 +1,5 @@
 """Constants for Min Ridskola."""
+
 from __future__ import annotations
 
 import logging
@@ -24,13 +25,17 @@ ACTIVE_LEAD_MINUTES = 60
 DEBUG_DIR = "minridskola_debug"
 DEBUG_BUFFER_SIZE = 20
 
-SCHOOLS_BASE_URL = "https://www.minridskola.se"  # skolval ligger här, ww2 redirectar till Default.aspx
+SCHOOLS_BASE_URL = (
+    "https://www.minridskola.se"  # skolval ligger här, ww2 redirectar till Default.aspx
+)
 PATH_SCHOOLS = "/Init_Ridskolor.aspx"
 PATH_LOGIN_PAGE = "/Default3.aspx"  # ?LicNr=<school id>
 PATH_LOGIN_POST = "/Init_LoggaIn.aspx"
 PATH_LOGOUT = "/Exit_Utloggning.aspx"
 PATH_START = "/XenoWebb/Main_Start.aspx"
-PATH_LESSON_DETAIL = "/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx"  # ?KNummerPlats=<raw id>
+PATH_LESSON_DETAIL = (
+    "/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx"  # ?KNummerPlats=<raw id>
+)
 PATH_HISTORY = "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx"  # session-bound: open detail page first
 PATH_LESSONS = "/XenoWebb/Lektioner/Lekt_Start.aspx"
 LOGIN_FIELD_USER = "ctl00$ContentPlaceHolder1$txbUserName"
