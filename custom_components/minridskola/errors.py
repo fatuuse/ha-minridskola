@@ -1,4 +1,5 @@
 """Exceptions for Min Ridskola."""
+
 from __future__ import annotations
 
 

@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "sensor": {
+      "next_lesson": {
+        "default": "mdi:horse"
+      },
+      "last_horse": {
+        "default": "mdi:horse"
+      },
+      "upcoming_count": {
+        "default": "mdi:calendar-multiple"
+      }
+    },
+    "calendar": {
+      "lessons": {
+        "default": "mdi:horse"
+      }
+    },
+    "button": {
+      "refresh": {
+        "default": "mdi:refresh"
+      }
+    }
+  }
+}

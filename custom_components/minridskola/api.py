@@ -1,4 +1,5 @@
 """HTTP client for minridskola."""
+
 from __future__ import annotations
 
 import hashlib
@@ -61,7 +62,9 @@ def redact(text: str, secrets: list[str]) -> str:
     for secret in secrets:
         if secret:
             text = text.replace(secret, "***")
-    text = re.sub(r"(?i)(password|passwd|pwd)(\"?\s*[:=]\s*\"?)[^\"&\s<]+", r"\1\2***", text)
+    text = re.sub(
+        r"(?i)(password|passwd|pwd)(\"?\s*[:=]\s*\"?)[^\"&\s<]+", r"\1\2***", text
+    )
     return text
 
 
@@ -123,7 +126,9 @@ class MinRidskolaClient:
                 )
                 if self.debug:
                     self.captures.append(
-                        Capture(method, str(resp.url), resp.status, elapsed, redirects, body)
+                        Capture(
+                            method, str(resp.url), resp.status, elapsed, redirects, body
+                        )
                     )
                 if resp.status in (401, 403):
                     raise AuthError(f"HTTP {resp.status} from {resp.url}")
@@ -145,7 +150,9 @@ class MinRidskolaClient:
             raise AuthError("Missing credentials")
         # 1) GET the school's login page (LicNr selects the school), 2) POST the
         # ASP.NET form incl. __VIEWSTATE/__EVENTVALIDATION.
-        page = await self._request("GET", PATH_LOGIN_PAGE, params={"LicNr": self.school_id})
+        page = await self._request(
+            "GET", PATH_LOGIN_PAGE, params={"LicNr": self.school_id}
+        )
         form = parse_hidden_fields(page)
         form.update(
             {
@@ -164,12 +171,16 @@ class MinRidskolaClient:
                 break
             action, fields = hop
             LOGGER.debug("Following auto-submit form -> %s", action)
-            body = await self._request("POST", urljoin(self._last_url, action), data=fields)
+            body = await self._request(
+                "POST", urljoin(self._last_url, action), data=fields
+            )
         if not parse_login_result(body):
             title = re.search(r"<title>(.*?)</title>", body, re.DOTALL | re.IGNORECASE)
             LOGGER.debug(
                 "Login not accepted: final=%s title=%r bytes=%d",
-                self._last_url, title.group(1).strip() if title else None, len(body),
+                self._last_url,
+                title.group(1).strip() if title else None,
+                len(body),
             )
             if "_Nekad" in self._last_url:
                 raise AuthError(
@@ -234,7 +245,9 @@ class MinRidskolaClient:
                 continue
             try:
                 detail = parse_lesson_detail(
-                    await self._request("GET", f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(w.key)}")
+                    await self._request(
+                        "GET", f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(w.key)}"
+                    )
                 )
             except ParseError as err:
                 LOGGER.debug("Detail page not parsed for %s: %r", w.lesson_id, err)
@@ -244,7 +257,9 @@ class MinRidskolaClient:
             # History is per child, not per lesson: fetch once per session.
             if not history_fetched:
                 try:
-                    history = tuple(parse_history(await self._request("GET", PATH_HISTORY)))
+                    history = tuple(
+                        parse_history(await self._request("GET", PATH_HISTORY))
+                    )
                 except ParseError as err:
                     LOGGER.debug("History not parsed: %r", err)
                     history = ()

@@ -1,4 +1,5 @@
 """Sensor platform."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -19,7 +20,11 @@ async def async_setup_entry(
 ) -> None:
     coordinator: MinRidskolaCoordinator = entry.runtime_data
     async_add_entities(
-        [NextLessonSensor(coordinator), UpcomingCountSensor(coordinator), LastHorseSensor(coordinator)]
+        [
+            NextLessonSensor(coordinator),
+            UpcomingCountSensor(coordinator),
+            LastHorseSensor(coordinator),
+        ]
     )
 
 

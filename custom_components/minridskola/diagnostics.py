@@ -1,4 +1,5 @@
 """Diagnostics (credentials, names and ids redacted; no response bodies)."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -38,7 +39,12 @@ async def async_get_config_entry_diagnostics(
         "last_update_success": coordinator.last_update_success,
         "lesson_count": len(coordinator.data or []),
         "captures": [
-            {"method": c.method, "status": c.status, "bytes": len(c.body), "ms": c.elapsed_ms}
+            {
+                "method": c.method,
+                "status": c.status,
+                "bytes": len(c.body),
+                "ms": c.elapsed_ms,
+            }
             for c in coordinator.client.captures
         ],
     }

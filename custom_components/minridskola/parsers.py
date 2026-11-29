@@ -3,6 +3,7 @@
 All parsers are STUBS until real HTML/JSON samples are available.
 They raise ParseError so a missing implementation never looks like "no data".
 """
+
 from __future__ import annotations
 
 import html as htmllib
@@ -42,18 +43,26 @@ def parse_schools(html: str) -> list[School]:
         schools.append(School(school_id=lic_nr, name=f"{name}, {city}"))
     if not schools:
         if "Default.aspx" in html or "Init_LoggaIn" in html or len(html) < 3000:
-            raise ParseError("parse_schools: got redirect/login page instead of school list")
-        raise ParseError("parse_schools: no schools found – page structure may have changed")
+            raise ParseError(
+                "parse_schools: got redirect/login page instead of school list"
+            )
+        raise ParseError(
+            "parse_schools: no schools found – page structure may have changed"
+        )
     return schools
 
 
 def parse_login_result(html: str) -> bool:
     """Signed in = the start page with the welcome label is shown."""
-    return "ContentPlaceHolder1_labWelcomeBig" in html or "ContentPlaceHolder1_labWelcomeSmall" in html
+    return (
+        "ContentPlaceHolder1_labWelcomeBig" in html
+        or "ContentPlaceHolder1_labWelcomeSmall" in html
+    )
 
 
 _WELCOME_RE = re.compile(
-    r'id="ContentPlaceHolder1_labWelcomeBig"[^>]*>.*?<b>(.*?)</b>', re.DOTALL | re.IGNORECASE
+    r'id="ContentPlaceHolder1_labWelcomeBig"[^>]*>.*?<b>(.*?)</b>',
+    re.DOTALL | re.IGNORECASE,
 )
 
 
@@ -62,7 +71,9 @@ def parse_welcome_name(html: str) -> str:
     m = _WELCOME_RE.search(html)
     if not m:
         raise ParseError("Welcome name not found on start page")
-    return htmllib.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip().rstrip("!").strip()
+    return (
+        htmllib.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip().rstrip("!").strip()
+    )
 
 
 _FORM_ACTION_RE = re.compile(r'<form\b[^>]*\baction="([^"]*)"', re.IGNORECASE)
@@ -125,7 +136,9 @@ def parse_lessons(html: str) -> list[WeeklyLesson]:
         wd = _WEEKDAYS.get(day_time.split("\n")[0].strip()[:3].lower())
         rng = _RANGE_RE.search(place_range)
         if wd is None or not rng:
-            raise ParseError(f"Cannot read weekday/time from row: {day_time!r} {place_range!r}")
+            raise ParseError(
+                f"Cannot read weekday/time from row: {day_time!r} {place_range!r}"
+            )
         h1, m1, h2, m2 = (int(x) for x in rng.groups())
         place = place_range.split("\n")[0].strip() or None
         lessons.append(
@@ -167,10 +180,12 @@ def parse_hidden_fields(html: str) -> dict[str, str]:
 
 
 _PERIOD_RE = re.compile(
-    r"Lektionsperiod\s*</td>\s*<td[^>]*>\s*(\d{4})-(\d{2})-(\d{2})\s*-\s*(\d{4})-(\d{2})-(\d{2})", re.DOTALL
+    r"Lektionsperiod\s*</td>\s*<td[^>]*>\s*(\d{4})-(\d{2})-(\d{2})\s*-\s*(\d{4})-(\d{2})-(\d{2})",
+    re.DOTALL,
 )
 _MESSAGE_RE = re.compile(
-    r"Meddelande från ridläraren.*?<span class=\"w3-text-indigo[^\"]*\"[^>]*>(.*?)</span>", re.DOTALL
+    r"Meddelande från ridläraren.*?<span class=\"w3-text-indigo[^\"]*\"[^>]*>(.*?)</span>",
+    re.DOTALL,
 )
 
 
@@ -192,7 +207,8 @@ def parse_lesson_detail(html: str) -> dict:
 
 
 _HISTORY_RE = re.compile(
-    r'Vecka\s*<span[^>]*>(\d{4})(?:&#x2011;|\u2011|-)(\d{1,2})</span></td>\s*<td[^>]*>(.*?)</td>', re.DOTALL
+    r"Vecka\s*<span[^>]*>(\d{4})(?:&#x2011;|\u2011|-)(\d{1,2})</span></td>\s*<td[^>]*>(.*?)</td>",
+    re.DOTALL,
 )
 
 

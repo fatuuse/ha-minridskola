@@ -1,4 +1,5 @@
 """Data coordinator."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -44,7 +45,9 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
 
     async def _async_update_data(self) -> list[Lesson]:
         try:
-            weekly = await self.client.async_get_lessons(keep_session=self._in_active_window)
+            weekly = await self.client.async_get_lessons(
+                keep_session=self._in_active_window
+            )
         except AuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except (ConnectError, ParseError) as err:
@@ -53,10 +56,14 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             # Never return [] on failure: empty data would drop entities.
             raise UpdateFailed(str(err)) from err
         self.history = sorted(
-            (h for w in weekly for h in w.history), key=lambda h: (h.year, h.week), reverse=True
+            (h for w in weekly for h in w.history),
+            key=lambda h: (h.year, h.week),
+            reverse=True,
         )
         lessons = expand_weekly(weekly, dt_util.now(), EXPAND_WEEKS)
-        LOGGER.debug("Fetched %s weekly lessons, expanded to %s", len(weekly), len(lessons))
+        LOGGER.debug(
+            "Fetched %s weekly lessons, expanded to %s", len(weekly), len(lessons)
+        )
         delay = next_update_delay(
             lessons,
             dt_util.now(),
@@ -66,5 +73,9 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
         )
         self._in_active_window = delay <= timedelta(minutes=ACTIVE_INTERVAL_MINUTES)
         self.update_interval = delay
-        LOGGER.debug("Next update in %s (session kept: %s)", self.update_interval, self._in_active_window)
+        LOGGER.debug(
+            "Next update in %s (session kept: %s)",
+            self.update_interval,
+            self._in_active_window,
+        )
         return lessons
