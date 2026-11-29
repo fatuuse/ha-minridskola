@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +15,7 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
+from homeassistant.util import dt as dt_util
 
 from .api import MinRidskolaClient, redact
 from .const import (
@@ -222,7 +222,7 @@ class MinRidskolaOptionsFlow(OptionsFlow):
 
         secrets = client.secrets
         lines = [
-            f"# minridskola debug dump {datetime.now().isoformat()}",
+            f"# minridskola debug dump {dt_util.now().isoformat()}",
             f"# result: {error or 'ok'}",
         ]
         for cap in client.captures:
@@ -235,7 +235,7 @@ class MinRidskolaOptionsFlow(OptionsFlow):
                 redact(cap.body, secrets),
             ]
         out_dir = Path(self.hass.config.path(DEBUG_DIR))
-        out_file = out_dir / f"dump_{datetime.now():%Y%m%d_%H%M%S}.txt"
+        out_file = out_dir / f"dump_{dt_util.now():%Y%m%d_%H%M%S}.txt"
 
         def _write() -> None:
             out_dir.mkdir(parents=True, exist_ok=True)
