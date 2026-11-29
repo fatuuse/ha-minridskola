@@ -95,11 +95,11 @@ def test_parse_schools_basic():
     import re as _re
 
     sample = (
-        '<td onclick="SaveLicNr(\'6334-2705-0934\')"><span class="Xe-Fet">Gustavsbergs Ryttarsällskap</span>, GUSTAVSBERG</td>'
-        '<td onclick="SaveLicNr(\'6334-2705-0934\')"><span class="Xe-Fet">Gustavsbergs Ryttarsällskap</span>, GUSTAVSBERG</td>'
-        '<td onclick="SaveLicNr(\'7435-0135-0931\')"><span class="Xe-Fet">Ale-Jennylunds Ridklubb</span>, BOHUS</td>'
-        '<td onclick="OpenEjAnsluten()"><span class="Xe-Fet">Farsta Ridskola</span>, ENSKEDEDALEN</td>'
-        '<td onclick="SaveLicNr(\'6277-8028-0916\')"><span class="Xe-Fet">Billdals Ridklubb</span>, GÖTEBORG</td>'
+        '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">Test Ridskola A</span>, TESTORT A</td>'
+        '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">Test Ridskola A</span>, TESTORT A</td>'
+        '<td onclick="SaveLicNr(\'2222-2222-2222\')"><span class="Xe-Fet">Test Ridskola B</span>, TESTORT B</td>'
+        '<td onclick="OpenEjAnsluten()"><span class="Xe-Fet">Test Ridskola C</span>, TESTORT C</td>'
+        '<td onclick="SaveLicNr(\'3333-3333-3333\')"><span class="Xe-Fet">Test Ridskola D</span>, TESTORT D</td>'
     )
     pat = _re.compile(
         r"SaveLicNr\('([0-9\-]+)'\)[^>]*><span[^>]*>([^<]+)</span>,\s*([A-ZÅÄÖ/ \-]+)",
@@ -115,10 +115,10 @@ def test_parse_schools_basic():
         result.append((lid, _html.unescape(m.group(2).strip())))
     assert len(result) == 3, f"Expected 3, got {result}"
     ids = {r[0] for r in result}
-    assert "6334-2705-0934" in ids
-    assert "7435-0135-0931" in ids
-    assert "6277-8028-0916" in ids
-    assert all("Farsta" not in r[1] for r in result)
+    assert "1111-1111-1111" in ids
+    assert "2222-2222-2222" in ids
+    assert "3333-3333-3333" in ids
+    assert all("Ridskola C" not in r[1] for r in result)
     print("parse_schools ok")
 
 
