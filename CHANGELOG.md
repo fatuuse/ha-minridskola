@@ -1,3 +1,12 @@
+## 0.2.0
+- Första release-kandidat: skolval, inloggning, kalender, sensorer, knapp, ikoner och entity-id-prefix samlade.
+
+## 0.1.4
+- Entity id börjar nu med minridskola_ (t.ex. sensor.minridskola_next_lesson) via suggested_object_id, i stället för barnets namn. Gäller endast nya entiteter; befintliga byter inte automatiskt.
+
+## 0.1.3
+- Ikoner: mdi:horse för next_lesson/last_horse/kalendern, mdi:calendar-multiple för upcoming_count, mdi:refresh för knappen (icons.json).
+
 ## 0.1.2
 - Snabbare hämtning: lektionsdetaljer cachas i 6 h, historik hämtas en gång per session (i stället för per lektion).
 - Ingen extra request för barnnamn (tas från inloggningssidan).
