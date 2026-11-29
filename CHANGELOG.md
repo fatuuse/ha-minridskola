@@ -1,3 +1,8 @@
+## 0.2.1
+- Skollistan: hämtar Default.aspx först (sessionscookie) och skickar Referer vid Init_Ridskolor.aspx. Ej verifierat mot live-sajten.
+- Ruff: datetime.now() ersatt med dt_util.now() i debug-dumpen (DTZ005).
+- Testdata: riktiga skol-id och skolnamn i test/kommentar ersatta med påhittade.
+
 ## 0.2.0
 - Första release-kandidat: skolval, inloggning, kalender, sensorer, knapp, ikoner och entity-id-prefix samlade.
 

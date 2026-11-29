@@ -142,8 +142,14 @@ class MinRidskolaClient:
     # --- public API -----------------------------------------------------
 
     async def async_get_schools(self) -> list[School]:
+        # The site redirects to Default.aspx unless a session cookie exists, so
+        # open the start page first and send it as Referer.
+        start_url = SCHOOLS_BASE_URL + "/Default.aspx"
+        await self._request("GET", start_url)
         url = SCHOOLS_BASE_URL + PATH_SCHOOLS
-        return parse_schools(await self._request("GET", url))
+        return parse_schools(
+            await self._request("GET", url, headers={"Referer": start_url})
+        )
 
     async def async_login(self) -> None:
         if not (self._username and self._password):

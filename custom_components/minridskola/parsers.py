@@ -25,7 +25,7 @@ def parse_schools(html: str) -> list[School]:
     The test school (w3-text-grey) is included; callers may filter it.
     """
     # Match only entries with a real LicNr
-    # Pattern: SaveLicNr('6334-2705-0934')">...<span class="Xe-Fet">Name</span>, CITY
+    # Pattern: SaveLicNr('1111-1111-1111')">...<span class="Xe-Fet">Name</span>, CITY
     pattern = re.compile(
         r"SaveLicNr\('([0-9\-]+)'\)[^>]*>"
         r"\s*<span[^>]*>([^<]+)</span>,\s*([A-ZÅÄÖ/ \-]+)",
