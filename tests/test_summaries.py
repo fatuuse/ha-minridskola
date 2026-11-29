@@ -1,4 +1,5 @@
 """Run with: python3 tests/test_summaries.py (no Home Assistant needed)."""
+
 import importlib.util
 import pathlib
 from datetime import UTC, datetime, timedelta
