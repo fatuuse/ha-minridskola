@@ -84,7 +84,7 @@ except errors.ParseError:
     pass
 
 ok = parsers.parse_login_result(
-    '<span id="ContentPlaceHolder1_labWelcomeBig">V <b>Ester!</b></span>'
+    '<span id="ContentPlaceHolder1_labWelcomeBig">V <b>Test Child A!</b></span>'
 )
 assert ok
 print("ok")
