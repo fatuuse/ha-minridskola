@@ -1,3 +1,8 @@
+## 0.2.3
+- Testdata: barnets namn i test ersatt med påhittat.
+- Senaste häst: när alla lektionsdetaljer var cachade hämtades historiken utan att en lektionssida öppnats i sessionen, vilket gav felsida. Nu öppnas första lektionens detaljsida först.
+- Kalender: lektionstyp (t.ex. TEORI) visas bara för innevarande vecka, och ridlärarens meddelande som nämner veckonummer (v 49) bara för den veckan. Tidigare kopierades båda till alla veckor.
+
 ## 0.2.2
 - Release-workflow: ogiltigt jobbnamn (steps-kontext) och trasiga Python-skript (\" i f-strängar) åtgärdade; skripten körs nu som heredoc. Oanvänt steg borttaget.
 - hacs.json: zip_release med filename minridskola.zip.
