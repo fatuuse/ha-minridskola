@@ -72,3 +72,25 @@ d = mod.next_update_delay(
 )
 assert d == timedelta(minutes=15), d
 print("schedule ok")
+
+# kind (TEORI) only applies to the current week; a message naming a week only to that week
+from datetime import time as _time
+
+mon = datetime(2026, 11, 30, 8, 0, tzinfo=UTC)  # ISO week 49
+w = mod.WeeklyLesson(
+    "a",
+    0,
+    _time(17, 15),
+    _time(18, 15),
+    kind="TEORI",
+    message="Kunskapsvecka v 49. Under vecka 49 är alla ridlektioner utbytta.",
+)
+w2 = mod.WeeklyLesson("b", 0, _time(18, 15), _time(19, 15), message="Ta med hjälm")
+res = mod.expand_weekly([w, w2], mon, weeks=2)
+by_day = {(r.lesson_id.split("_")[0], r.start.date().isoformat()): r for r in res}
+assert by_day[("a", "2026-11-30")].title == "Ridlektion (TEORI)"
+assert by_day[("a", "2026-11-30")].note is not None
+assert by_day[("a", "2026-12-07")].title == "Ridlektion"
+assert by_day[("a", "2026-12-07")].note is None
+assert by_day[("b", "2026-12-07")].note == "Ta med hjälm"
+print("week-scoped kind/message ok")

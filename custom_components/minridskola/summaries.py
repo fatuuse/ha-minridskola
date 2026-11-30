@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
@@ -62,6 +63,17 @@ class WeeklyLesson:
     history: tuple[HistoryEntry, ...] = ()
 
 
+_WEEK_REF_RE = re.compile(r"\b(?:v|vecka)\s*(\d{1,2})\b", re.IGNORECASE)
+
+
+def _message_applies(message: str | None, week: int) -> bool:
+    """A message that names week numbers only applies to those weeks."""
+    if not message:
+        return False
+    weeks = {int(m) for m in _WEEK_REF_RE.findall(message)}
+    return not weeks or week in weeks
+
+
 def expand_weekly(
     weekly: list[WeeklyLesson], now: datetime, weeks: int = 8
 ) -> list[Lesson]:
@@ -81,16 +93,21 @@ def expand_weekly(
                 w.period_end and day > w.period_end
             ):
                 continue
+            week = day.isocalendar().week
+            # The site only shows this week's kind (e.g. TEORI), so it is not
+            # carried over to later weeks.
+            kind = w.kind if day.isocalendar()[:2] == today.isocalendar()[:2] else None
+            note = w.message if _message_applies(w.message, week) else None
             result.append(
                 Lesson(
                     lesson_id=f"{w.lesson_id}_{day.isoformat()}",
                     start=datetime.combine(day, w.start_time, tzinfo=now.tzinfo),
                     end=datetime.combine(day, w.end_time, tzinfo=now.tzinfo),
-                    title="Ridlektion" + (f" ({w.kind})" if w.kind else ""),
+                    title="Ridlektion" + (f" ({kind})" if kind else ""),
                     instructor=w.instructor,
                     horse=w.horse,
                     location=w.place,
-                    note=w.message,
+                    note=note,
                 )
             )
     return sorted(result, key=lambda l: l.start)
