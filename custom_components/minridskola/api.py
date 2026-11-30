@@ -278,6 +278,11 @@ class MinRidskolaClient:
         # All details were cached (no detail request this cycle): still need history once.
         if weekly and not history_fetched:
             try:
+                # The history page needs a lesson detail page opened in the same
+                # session, otherwise the site answers with an error page.
+                await self._request(
+                    "GET", f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(weekly[0].key)}"
+                )
                 history = tuple(parse_history(await self._request("GET", PATH_HISTORY)))
             except ParseError as err:
                 LOGGER.debug("History not parsed: %r", err)
