@@ -1,3 +1,7 @@
+## 0.2.2
+- Release-workflow: ogiltigt jobbnamn (steps-kontext) och trasiga Python-skript (\" i f-strängar) åtgärdade; skripten körs nu som heredoc. Oanvänt steg borttaget.
+- hacs.json: zip_release med filename minridskola.zip.
+
 ## 0.2.1
 - Skollistan: hämtar Default.aspx först (sessionscookie) och skickar Referer vid Init_Ridskolor.aspx. Ej verifierat mot live-sajten.
 - Ruff: datetime.now() ersatt med dt_util.now() i debug-dumpen (DTZ005).
