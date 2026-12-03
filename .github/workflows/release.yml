@@ -3,6 +3,12 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to build and upload
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -15,7 +21,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
 
       - name: Detect component from folder structure
         id: component_info
@@ -42,7 +48,7 @@ jobs:
 
       - name: Verify manifest version matches release tag
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
           MANIFEST_PATH: ${{ steps.component_info.outputs.manifest_path }}
         run: |
           python3 - <<'PY'
@@ -81,4 +87,5 @@ jobs:
       - name: Upload zip to release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ github.event.release.tag_name || inputs.tag }}
           files: ${{ steps.component_info.outputs.comp_dir }}/${{ steps.component_info.outputs.zip_name }}
