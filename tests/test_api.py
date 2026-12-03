@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from collections.abc import Callable
@@ -122,19 +121,19 @@ def _client(session: FakeSession) -> MinRidskolaClient:
     )
 
 
-def test_get_schools_uses_placeholder() -> None:
+async def test_get_schools_uses_placeholder() -> None:
     session = FakeSession(_routes())
-    schools = asyncio.run(_client(session).async_get_schools())
+    schools = await _client(session).async_get_schools()
     assert [s.school_id for s in schools] == ["1111-1111-1111"]
     assert session.calls == [
         ("GET", "/Init_RidskolorTS.aspx", {"LicNr": "0000-0000-0000"})
     ]
 
 
-def test_get_lessons_full_flow(caplog: pytest.LogCaptureFixture) -> None:
+async def test_get_lessons_full_flow(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
     session = FakeSession(_routes())
-    weekly = asyncio.run(_client(session).async_get_lessons())
+    weekly = await _client(session).async_get_lessons()
     assert len(weekly) == 1
     lesson = weekly[0]
     assert lesson.period_end is not None
@@ -156,12 +155,12 @@ CANCELLATIONS = "/XenoWebb/Lektioner/Lekt_VisaLektion2.aspx"
 HISTORY = "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx"
 
 
-def test_second_fetch_reads_only_lessons_page() -> None:
+async def test_second_fetch_reads_only_lessons_page() -> None:
     session = FakeSession(_routes())
     client = _client(session)
-    asyncio.run(client.async_get_lessons())
+    await client.async_get_lessons()
     session.calls.clear()
-    weekly = asyncio.run(client.async_get_lessons())  # details and history cached
+    weekly = await client.async_get_lessons()  # details and history cached
     paths = session.paths()
     assert LESSONS in paths
     assert DETAIL not in paths
@@ -171,42 +170,42 @@ def test_second_fetch_reads_only_lessons_page() -> None:
     assert weekly[0].history  # cached history kept
 
 
-def test_expired_history_opens_detail_page_first() -> None:
+async def test_expired_history_opens_detail_page_first() -> None:
     session = FakeSession(_routes())
     client = _client(session)
-    asyncio.run(client.async_get_lessons())
+    await client.async_get_lessons()
     client._history_cache = (-1e9, ())  # expired
     session.calls.clear()
-    asyncio.run(client.async_get_lessons())
+    await client.async_get_lessons()
     paths = session.paths()
     assert paths.index(DETAIL) < paths.index(HISTORY)
 
 
-def test_fresh_details_and_clear_cache() -> None:
+async def test_fresh_details_and_clear_cache() -> None:
     session = FakeSession(_routes())
     client = _client(session)
-    asyncio.run(client.async_get_lessons())
+    await client.async_get_lessons()
     for key, (_ts, detail) in client._detail_cache.items():
         client._detail_cache[key] = (time.monotonic() - 3600, detail)  # 1 h old
     session.calls.clear()
-    asyncio.run(client.async_get_lessons())
+    await client.async_get_lessons()
     assert DETAIL not in session.paths()  # within the normal 6 h
     session.calls.clear()
-    asyncio.run(client.async_get_lessons(fresh_details=True))
+    await client.async_get_lessons(fresh_details=True)
     assert CANCELLATIONS in session.paths()  # older than 30 min near a lesson
     client.clear_cache()
     session.calls.clear()
-    asyncio.run(client.async_get_lessons())
+    await client.async_get_lessons()
     assert HISTORY in session.paths()
 
 
-def test_rejected_login_raises_auth_error() -> None:
+async def test_rejected_login_raises_auth_error() -> None:
     session = FakeSession(_routes({"/Init_LoggaIn.aspx": _page("<html>fel</html>")}))
     with pytest.raises(AuthError):
-        asyncio.run(_client(session).async_get_lessons())
+        await _client(session).async_get_lessons()
 
 
-def test_expired_session_signs_in_again() -> None:
+async def test_expired_session_signs_in_again() -> None:
     state = {"lessons": 0}
 
     def lessons(_m: str, _d: dict[str, str] | None) -> tuple[int, str]:
@@ -218,30 +217,30 @@ def test_expired_session_signs_in_again() -> None:
     routes = _routes()
     routes["/XenoWebb/Lektioner/Lekt_Start.aspx"] = lessons
     session = FakeSession(routes)
-    weekly = asyncio.run(_client(session).async_get_lessons())
+    weekly = await _client(session).async_get_lessons()
     assert len(weekly) == 1
     assert session.paths().count("/Init_LoggaIn.aspx") == 2
 
 
-def test_unexpected_lessons_page_raises_parse_error() -> None:
+async def test_unexpected_lessons_page_raises_parse_error() -> None:
     routes = _routes()
     routes["/XenoWebb/Lektioner/Lekt_Start.aspx"] = _page("<html>?</html>")
     with pytest.raises(ParseError):
-        asyncio.run(_client(FakeSession(routes)).async_get_lessons())
+        await _client(FakeSession(routes)).async_get_lessons()
 
 
-def test_children_use_hashed_id() -> None:
-    children = asyncio.run(_client(FakeSession(_routes())).async_get_children())
+async def test_children_use_hashed_id() -> None:
+    children = await _client(FakeSession(_routes())).async_get_children()
     assert len(children) == 1
     assert children[0].name == "Test Child A"
     assert USERNAME not in children[0].child_id
 
 
-def test_expired_kept_session_signs_in_again() -> None:
+async def test_expired_kept_session_signs_in_again() -> None:
     # The server shows the login page (status 200) for an expired session.
     session = FakeSession(_routes())
     client = _client(session)
-    asyncio.run(client.async_get_lessons(keep_session=True))
+    await client.async_get_lessons(keep_session=True)
     routes = session.routes
     real = routes[LESSONS]
     state = {"first": True}
@@ -254,15 +253,15 @@ def test_expired_kept_session_signs_in_again() -> None:
 
     routes[LESSONS] = lessons
     session.calls.clear()
-    weekly = asyncio.run(client.async_get_lessons())
+    weekly = await client.async_get_lessons()
     assert len(weekly) == 1
     assert session.paths().count("/Init_LoggaIn.aspx") == 1
 
 
-def test_fresh_login_with_wrong_page_still_raises() -> None:
+async def test_fresh_login_with_wrong_page_still_raises() -> None:
     routes = _routes()
     routes[LESSONS] = _page(LOGIN_PAGE)
     session = FakeSession(routes)
     with pytest.raises(ParseError):
-        asyncio.run(_client(session).async_get_lessons())
+        await _client(session).async_get_lessons()
     assert session.paths().count("/Init_LoggaIn.aspx") == 1  # no retry loop
