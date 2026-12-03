@@ -1,0 +1,97 @@
+name: Tag from manifest
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "custom_components/*/manifest.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    name: Create tag and release if version is new
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      created: ${{ steps.release.outputs.created }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Read version from manifest
+        id: version
+        run: |
+          python3 - <<'PY'
+          import glob
+          import json
+          import os
+          import re
+          import sys
+
+          paths = glob.glob("custom_components/*/manifest.json")
+          if len(paths) != 1:
+              print(f"Expected exactly 1 manifest, found: {paths}", file=sys.stderr)
+              sys.exit(1)
+
+          with open(paths[0], encoding="utf-8") as f:
+              version = str(json.load(f).get("version", "")).lstrip("v")
+
+          if not re.fullmatch(r"\d+\.\d+\.\d+([-.+][0-9A-Za-z.-]+)?", version):
+              print(f"Invalid version in manifest: {version!r}", file=sys.stderr)
+              sys.exit(1)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={version}\n")
+              out.write(f"tag=v{version}\n")
+              out.write(f"prerelease={'true' if '-' in version else 'false'}\n")
+          PY
+
+      - name: Create tag and release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "Tag ${TAG} already exists, nothing to do."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Release notes: the matching section of CHANGELOG.md, if present.
+          awk -v v="$VERSION" '
+            $0 == "## " v { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md || true
+          if [ ! -s notes.md ]; then
+            echo "Release ${VERSION}" > notes.md
+          fi
+
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --notes-file notes.md \
+            "${flags[@]}"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  release:
+    # Releases made with GITHUB_TOKEN do not trigger release.yml, so call it directly.
+    name: Build and upload release zip
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}

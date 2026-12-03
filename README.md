@@ -2,6 +2,8 @@
 
 Follow riding lessons published on https://minridskola.se.
 
+Svenska: [README.sv.md](README.sv.md)
+
 ## Provides
 - Calendar `Lessons` per child
 - Button `Refresh data` (update now)
@@ -12,6 +14,8 @@ Idle: once a day. Active: every 15 minutes starting 1 hour before a lesson until
 
 ## Setup
 Settings > Devices & services > Add integration > Min Ridskola: choose school, enter username and password, choose child.
+
+If the school list cannot be read, the school is entered manually. The school is then identified by an **ID number** (format `NNNN-NNNN-NNNN`), not by name. Ask your riding school for it.
 
 ## Debug
 Add to `configuration.yaml`:
@@ -40,16 +44,16 @@ automation:
     condition:
       - condition: template
         value_template: >
-          {% set t = states('sensor.emil_next_lesson') %}
+          {% set t = states('sensor.minridskola_next_lesson') %}
           {{ t != 'unavailable' and (as_datetime(t).date() - now().date()).days == 1 }}
     action:
       - action: notify.mobile_app_your_phone
         data:
           title: "🐴 Ridlektion imorgon"
           message: >
-            Ridlektion kl {{ as_datetime(states('sensor.emil_next_lesson')) | as_local | strftime('%H:%M') }}
-            {% if state_attr('sensor.emil_next_lesson', 'location') %}
-            i {{ state_attr('sensor.emil_next_lesson', 'location') }}
+            Ridlektion kl {{ as_datetime(states('sensor.minridskola_next_lesson')) | as_local | strftime('%H:%M') }}
+            {% if state_attr('sensor.minridskola_next_lesson', 'location') %}
+            i {{ state_attr('sensor.minridskola_next_lesson', 'location') }}
             {% endif %}
 ```
 
@@ -59,7 +63,7 @@ automation:
   - alias: "Meddelande från ridläraren"
     trigger:
       - platform: state
-        entity_id: sensor.emil_next_lesson
+        entity_id: sensor.minridskola_next_lesson
         attribute: message
     condition:
       - condition: template
@@ -68,7 +72,7 @@ automation:
       - action: notify.mobile_app_your_phone
         data:
           title: "📢 Nytt meddelande från ridläraren"
-          message: "{{ state_attr('sensor.emil_next_lesson', 'message') }}"
+          message: "{{ state_attr('sensor.minridskola_next_lesson', 'message') }}"
 ```
 
 ### Notify when a new horse shows up in the history (horse changed)
@@ -77,7 +81,7 @@ automation:
   - alias: "Ny häst i historiken"
     trigger:
       - platform: state
-        entity_id: sensor.emil_last_horse
+        entity_id: sensor.minridskola_last_horse
     condition:
       - condition: template
         value_template: >
@@ -87,7 +91,7 @@ automation:
       - action: notify.mobile_app_your_phone
         data:
           title: "🐎 Ny häst"
-          message: "Emil red {{ trigger.to_state.state }} (tidigare {{ trigger.from_state.state }})"
+          message: "Barnet red {{ trigger.to_state.state }} (tidigare {{ trigger.from_state.state }})"
 ```
 
 ### Force refresh and log result (useful for debugging)
@@ -98,5 +102,5 @@ script:
     sequence:
       - action: button.press
         target:
-          entity_id: button.emil_refresh_data
+          entity_id: button.minridskola_refresh
 ```

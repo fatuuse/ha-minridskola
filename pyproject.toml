@@ -1,13 +1,14 @@
 [project]
 name = "minridskola"
 version = "0.0.0"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 
 [dependency-groups]
 test = [
     "ruff",
     "mypy",
     "pytest",
+    "pytest-homeassistant-custom-component",
 ]
 
 [tool.ruff]
@@ -16,3 +17,9 @@ target-version = "py313"
 [tool.mypy]
 python_version = "3.13"
 ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The repo root must be importable so tests can import custom_components.minridskola.
+pythonpath = ["."]
+asyncio_mode = "auto"

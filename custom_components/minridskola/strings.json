@@ -10,7 +10,7 @@
       },
       "school_manual": {
         "title": "Riding school",
-        "description": "The school list could not be read. Enter the school manually.",
+        "description": "The school list could not be read. Enter the school's ID number (NNNN-NNNN-NNNN) manually.",
         "data": {
           "school_id": "School id",
           "school_name": "School name"
@@ -30,16 +30,27 @@
         "data": {
           "child_id": "Child"
         }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The riding school rejected the stored sign-in for {school}. Enter the personal number or username and the password again.",
+        "data": {
+          "username": "Personal number or username",
+          "password": "Password"
+        }
       }
     },
     "error": {
       "invalid_auth": "Invalid username or password.",
       "cannot_connect": "Cannot connect to the site.",
       "parse_error": "Unexpected page content. Enable debug and create a dump.",
-      "no_children": "No children found for this account."
+      "no_children": "No children found for this account.",
+      "invalid_school_id": "The ID number must have the format NNNN-NNNN-NNNN.",
+      "wrong_account": "This sign-in belongs to another child than the one configured."
     },
     "abort": {
-      "already_configured": "This child is already configured."
+      "already_configured": "This child is already configured.",
+      "reauth_successful": "Signed in again."
     }
   },
   "options": {
@@ -73,7 +84,8 @@
         "name": "Next lesson"
       },
       "upcoming_count": {
-        "name": "Upcoming lessons"
+        "name": "Upcoming lessons",
+        "unit_of_measurement": "lessons"
       },
       "last_horse": {
         "name": "Last horse"
@@ -83,6 +95,32 @@
       "refresh": {
         "name": "Refresh data"
       }
+    }
+  },
+  "selector": {
+    "event_title": {
+      "options": {
+        "lesson": "Riding lesson",
+        "theory": "Riding lesson (theory)",
+        "cancelled": "Riding lesson - cancelled"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "The riding school rejected the sign-in."
+    },
+    "update_failed": {
+      "message": "Could not fetch lessons ({error})."
+    },
+    "refresh_failed": {
+      "message": "Refresh failed. See the log for details."
+    }
+  },
+  "issues": {
+    "parse_failed": {
+      "title": "Min Ridskola: unexpected page content for {title}",
+      "description": "The site returned a page the integration could not read. The site may have changed. Create a debug dump from the integration options and report it, or update the integration."
     }
   }
 }

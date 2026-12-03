@@ -1,127 +1,163 @@
-"""Run with: python3 tests/test_parsers.py (no Home Assistant needed)."""
+"""Parser tests on fixtures (invented names and ids)."""
 
-import importlib
-import pathlib
-import sys
-import types
-from datetime import UTC, datetime
+from __future__ import annotations
 
-root = pathlib.Path(__file__).parent
-pkg = types.ModuleType("minridskola")
-pkg.__path__ = [str(root.parent / "custom_components/minridskola")]
-sys.modules["minridskola"] = pkg
-parsers = importlib.import_module("minridskola.parsers")
-summaries = importlib.import_module("minridskola.summaries")
-errors = importlib.import_module("minridskola.errors")
-
-html = (root / "fixtures/lekt_start.html").read_text()
-weekly = parsers.parse_lessons(html)
-assert len(weekly) == 1, weekly
-w = weekly[0]
-assert w.lesson_id == "102B 02", w.lesson_id
-assert w.key == "102B" + " " * 11 + "02", repr(w.key)
-assert (w.weekday, w.start_time.hour, w.start_time.minute, w.end_time.hour) == (
-    0,
-    17,
-    15,
-    18,
-)
-assert w.place == "Lilla ridhuset" and w.instructor == "Test Lärare"
-assert w.horse is None and w.note is None and w.kind == "TEORI", w
-
-# Tuesday 2026-11-24 -> next Monday is 2026-11-30
-now = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
-lessons = summaries.expand_weekly(weekly, now, weeks=2)
-assert [l.start.date().isoformat() for l in lessons] == ["2026-11-30", "2026-12-07"]
-assert lessons[0].end.hour == 18
-
-# Detail page: period + instructor message
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 
-detail = parsers.parse_lesson_detail((root / "fixtures/lekt_visa0.html").read_text())
-assert detail["period_start"] == date(2026, 11, 2) and detail["period_end"] == date(
-    2027, 1, 11
-), detail
-assert (
-    detail["message"].startswith("Kunskapsvecka v 49")
-    and "Välkomna!" in detail["message"]
-), detail
-w2 = replace(w, **detail)
-lessons = summaries.expand_weekly([w2], now, weeks=8)
-assert lessons[-1].start.date().isoformat() == "2027-01-11", lessons[
-    -1
-]  # nothing after period end
-assert lessons[0].note.startswith("Kunskapsvecka")
+import pytest
+from conftest import FIXTURES
+from minridskola import parsers, summaries
+from minridskola.errors import ParseError
+from minridskola.summaries import DayStatus, WeeklyLesson, with_detail
 
-# History page
-hist = parsers.parse_history((root / "fixtures/lekt_visa3.html").read_text())
-assert len(hist) == 5, hist
-assert (hist[0].year, hist[0].week, hist[0].horse, hist[0].level) == (
-    2026,
-    48,
-    "Unni",
-    "Gul",
-), hist[0]
-assert hist[3].kind == "TEORI" and hist[3].horse is None, hist[3]
-try:
-    parsers.parse_history("<html>x</html>")
-    raise SystemExit("expected ParseError")
-except errors.ParseError:
-    pass
+SCHOOLS_HTML = (
+    '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">'
+    "Test Ridskola A</span>, TESTORT A</td>"
+    '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">'
+    "Test Ridskola A</span>, TESTORT A</td>"
+    '<td onclick="SaveLicNr(\'2222-2222-2222\')"><span class="Xe-Fet">'
+    "Test Ridskola B</span>, TESTORT B</td>"
+    '<td onclick="OpenEjAnsluten()"><span class="Xe-Fet">'
+    "Test Ridskola C</span>, TESTORT C</td>"
+    '<td onclick="SaveLicNr(\'3333-3333-3333\')"><span class="Xe-Fet">'
+    "Test Ridskola D</span>, TESTORT D</td>"
+) + " " * 3000  # a real list page is large; short pages count as redirects
 
-# Wrong page must raise, never return an empty list
-try:
-    parsers.parse_lessons("<html>login</html>")
-    raise SystemExit("expected ParseError")
-except errors.ParseError:
-    pass
 
-try:
-    parsers.parse_lesson_detail("<html>x</html>")
-    raise SystemExit("expected ParseError")
-except errors.ParseError:
-    pass
+def _read(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
 
-ok = parsers.parse_login_result(
-    '<span id="ContentPlaceHolder1_labWelcomeBig">V <b>Test Child A!</b></span>'
+
+def _weekly() -> WeeklyLesson:
+    weekly = parsers.parse_lessons(_read("lekt_start.html"))
+    assert len(weekly) == 1
+    return weekly[0]
+
+
+def test_parse_schools() -> None:
+    schools = parsers.parse_schools(SCHOOLS_HTML)
+    assert [s.school_id for s in schools] == [
+        "1111-1111-1111",
+        "2222-2222-2222",
+        "3333-3333-3333",
+    ]
+    assert schools[0].name == "Test Ridskola A, Testort A"
+    assert all("Ridskola C" not in s.name for s in schools)  # not connected
+
+
+def test_parse_schools_redirect_page_raises() -> None:
+    with pytest.raises(ParseError):
+        parsers.parse_schools("<html>Default.aspx</html>")
+
+
+def test_parse_lessons() -> None:
+    w = _weekly()
+    assert w.lesson_id == "102B 02"
+    assert w.key == "102B" + " " * 11 + "02"
+    assert (w.weekday, w.start_time.hour, w.start_time.minute, w.end_time.hour) == (
+        0,
+        17,
+        15,
+        18,
+    )
+    assert w.place == "Lilla ridhuset"
+    assert w.instructor == "Test Lärare"
+    assert w.horse is None
+    assert w.kind == "TEORI"
+
+
+def test_expand_weekly_dates() -> None:
+    now = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)  # Tuesday
+    lessons = summaries.expand_weekly([_weekly()], now, weeks=2)
+    assert [lesson.start.date().isoformat() for lesson in lessons] == [
+        "2026-11-30",
+        "2026-12-07",
+    ]
+    assert lessons[0].end.hour == 18
+
+
+def test_parse_lesson_detail_limits_period() -> None:
+    detail = parsers.parse_lesson_detail(_read("lekt_visa0.html"))
+    assert detail.period_start == date(2026, 11, 2)
+    assert detail.period_end == date(2027, 1, 11)
+    assert detail.message is not None
+    assert detail.message.startswith("Kunskapsvecka v 49")
+    now = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
+    lessons = summaries.expand_weekly([with_detail(_weekly(), detail)], now, weeks=8)
+    assert lessons[-1].start.date() == date(2027, 1, 11)  # nothing after period end
+    assert lessons[0].note is not None
+
+
+def test_parse_cancellations() -> None:
+    days = dict(
+        parsers.parse_cancellations(_read("lekt_visa2.html"), date(2026, 11, 2))
+    )
+    assert len(days) == 11
+    assert days[date(2026, 12, 28)] is DayStatus.CLOSED
+    assert days[date(2026, 11, 30)] is DayStatus.THEORY
+    assert days[date(2026, 12, 7)] is DayStatus.NORMAL
+    assert days[date(2027, 1, 11)] is DayStatus.NORMAL  # year rollover
+
+
+def test_cancellations_drive_calendar() -> None:
+    detail = parsers.parse_lesson_detail(_read("lekt_visa0.html"))
+    days = parsers.parse_cancellations(_read("lekt_visa2.html"), date(2026, 11, 2))
+    w = replace(with_detail(_weekly(), detail), days=days)
+    now = datetime(2026, 11, 30, 8, 0, tzinfo=UTC)
+    by_date = {r.start.date(): r for r in summaries.expand_weekly([w], now, weeks=8)}
+    assert by_date[date(2026, 11, 30)].kind == "TEORI"
+    assert by_date[date(2026, 12, 7)].kind is None
+    assert date(2026, 12, 28) not in by_date  # closed day
+
+
+def test_ticked_checkbox_is_cancelled() -> None:
+    # The form of a cancelled date has not been seen on a real page yet.
+    html = _read("lekt_visa2.html").replace(
+        'name="ctl00$ContentPlaceHolder1$cbS2650"',
+        'name="ctl00$ContentPlaceHolder1$cbS2650" checked="checked"',
+    )
+    days = parsers.parse_cancellations(html, date(2026, 11, 2))
+    assert dict(days)[date(2026, 12, 7)] is DayStatus.CANCELLED
+    w = replace(_weekly(), days=days)
+    res = summaries.expand_weekly([w], datetime(2026, 11, 30, 8, 0, tzinfo=UTC))
+    assert next(r for r in res if r.start.date() == date(2026, 12, 7)).cancelled
+
+
+def test_parse_history() -> None:
+    hist = parsers.parse_history(_read("lekt_visa3.html"))
+    assert len(hist) == 5
+    assert (hist[0].year, hist[0].week, hist[0].horse, hist[0].level) == (
+        2026,
+        48,
+        "Unni",
+        "Gul",
+    )
+    assert hist[3].kind == "TEORI"
+    assert hist[3].horse is None
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        parsers.parse_history,
+        parsers.parse_lessons,
+        parsers.parse_lesson_detail,
+    ],
 )
-assert ok
-print("ok")
+def test_wrong_page_raises(func: object) -> None:
+    # A wrong page must raise, never return an empty result.
+    with pytest.raises(ParseError):
+        func("<html>login</html>")  # type: ignore[operator]
 
 
-def test_parse_schools_basic():
-    import html as _html
-    import re as _re
-
-    sample = (
-        '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">Test Ridskola A</span>, TESTORT A</td>'
-        '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">Test Ridskola A</span>, TESTORT A</td>'
-        '<td onclick="SaveLicNr(\'2222-2222-2222\')"><span class="Xe-Fet">Test Ridskola B</span>, TESTORT B</td>'
-        '<td onclick="OpenEjAnsluten()"><span class="Xe-Fet">Test Ridskola C</span>, TESTORT C</td>'
-        '<td onclick="SaveLicNr(\'3333-3333-3333\')"><span class="Xe-Fet">Test Ridskola D</span>, TESTORT D</td>'
-    )
-    pat = _re.compile(
-        r"SaveLicNr\('([0-9\-]+)'\)[^>]*><span[^>]*>([^<]+)</span>,\s*([A-ZÅÄÖ/ \-]+)",
-        _re.IGNORECASE,
-    )
-    seen: set = set()
-    result: list = []
-    for m in pat.finditer(sample):
-        lid = m.group(1)
-        if lid in seen:
-            continue
-        seen.add(lid)
-        result.append((lid, _html.unescape(m.group(2).strip())))
-    assert len(result) == 3, f"Expected 3, got {result}"
-    ids = {r[0] for r in result}
-    assert "1111-1111-1111" in ids
-    assert "2222-2222-2222" in ids
-    assert "3333-3333-3333" in ids
-    assert all("Ridskola C" not in r[1] for r in result)
-    print("parse_schools ok")
+def test_cancellations_wrong_page_raises() -> None:
+    with pytest.raises(ParseError):
+        parsers.parse_cancellations("<html>x</html>", date(2026, 11, 2))
 
 
-if __name__ == "__main__":
-    test_parse_schools_basic()
-    print("all ok")
+def test_login_result_and_name() -> None:
+    html = '<span id="ContentPlaceHolder1_labWelcomeBig">V <b>Test Child A!</b></span>'
+    assert parsers.parse_login_result(html)
+    assert parsers.parse_welcome_name(html) == "Test Child A"
+    assert not parsers.parse_login_result("<html>login</html>")

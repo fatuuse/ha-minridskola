@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import time
 from collections import deque
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from typing import Final
 from urllib.parse import quote, urljoin
 
 import aiohttp
@@ -14,10 +17,10 @@ import aiohttp
 from .const import (
     BASE_URL,
     DEBUG_BUFFER_SIZE,
-    LOGGER,
     LOGIN_FIELD_PASS,
     LOGIN_FIELD_SUBMIT,
     LOGIN_FIELD_USER,
+    PATH_CANCELLATIONS,
     PATH_HISTORY,
     PATH_LESSON_DETAIL,
     PATH_LESSONS,
@@ -26,10 +29,12 @@ from .const import (
     PATH_LOGOUT,
     PATH_SCHOOLS,
     SCHOOLS_BASE_URL,
+    SCHOOLS_PLACEHOLDER_LICNR,
 )
 from .errors import AuthError, ConnectError, ParseError
 from .parsers import (
     parse_autosubmit_form,
+    parse_cancellations,
     parse_hidden_fields,
     parse_history,
     parse_lesson_detail,
@@ -38,11 +43,26 @@ from .parsers import (
     parse_schools,
     parse_welcome_name,
 )
-from .summaries import Child, School, WeeklyLesson
+from .summaries import (
+    Child,
+    HistoryEntry,
+    LessonDetail,
+    School,
+    WeeklyLesson,
+    with_detail,
+)
 
-MAX_HOPS = 4
-TIMEOUT = aiohttp.ClientTimeout(total=45)
-DETAIL_TTL = 6 * 3600  # lesson detail (period, instructor message) changes rarely
+_LOGGER = logging.getLogger(__name__)
+
+MAX_HOPS: Final = 4
+TIMEOUT: Final = aiohttp.ClientTimeout(total=45)
+# How long fetched pages are reused, in seconds. Lesson detail and cancellations
+# (period, instructor message, per-date status) and attendance history change
+# rarely, so a normal refresh only reads the lessons page. Close to a lesson the
+# caller asks for fresher details (DETAIL_TTL_ACTIVE) to catch late messages.
+DETAIL_TTL: Final = 6 * 3600
+DETAIL_TTL_ACTIVE: Final = 30 * 60
+HISTORY_TTL: Final = 6 * 3600
 
 
 @dataclass
@@ -62,10 +82,9 @@ def redact(text: str, secrets: list[str]) -> str:
     for secret in secrets:
         if secret:
             text = text.replace(secret, "***")
-    text = re.sub(
+    return re.sub(
         r"(?i)(password|passwd|pwd)(\"?\s*[:=]\s*\"?)[^\"&\s<]+", r"\1\2***", text
     )
-    return text
 
 
 class MinRidskolaClient:
@@ -86,8 +105,8 @@ class MinRidskolaClient:
         self.debug = debug
         self.captures: deque[Capture] = deque(maxlen=DEBUG_BUFFER_SIZE)
         self._signed_in = False
-        self._detail_cache: dict[str, tuple[float, dict]] = {}
-        self._history_cache: tuple | None = None
+        self._detail_cache: dict[str, tuple[float, LessonDetail]] = {}
+        self._history_cache: tuple[float, tuple[HistoryEntry, ...]] | None = None
         self._last_url = BASE_URL + "/"
         self._welcome_name: str | None = None
 
@@ -95,26 +114,39 @@ class MinRidskolaClient:
     def secrets(self) -> list[str]:
         return [s for s in (self._username, self._password) if s]
 
-    async def _request(self, method: str, path: str, **kwargs) -> str:
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        data: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> str:
         url = path if path.startswith("http") else f"{BASE_URL}{path}"
         start = time.monotonic()
         # Log form field NAMES only, never values.
-        form = kwargs.get("data")
-        LOGGER.debug(
+        _LOGGER.debug(
             "%s %s (form fields: %s)",
             method,
             url,
-            sorted(form) if isinstance(form, dict) else None,
+            sorted(data) if data else None,
         )
         try:
             async with self._session.request(
-                method, url, timeout=TIMEOUT, allow_redirects=True, **kwargs
+                method,
+                url,
+                params=params,
+                data=data,
+                headers=headers,
+                timeout=TIMEOUT,
+                allow_redirects=True,
             ) as resp:
                 body = await resp.text()
                 self._last_url = str(resp.url)
                 elapsed = int((time.monotonic() - start) * 1000)
                 redirects = [str(r.url) for r in resp.history]
-                LOGGER.debug(
+                _LOGGER.debug(
                     "<- %s %s status=%s bytes=%s %sms redirects=%s final=%s",
                     method,
                     url,
@@ -136,19 +168,21 @@ class MinRidskolaClient:
                     raise ConnectError(f"HTTP {resp.status} from {resp.url}")
                 return body
         except (aiohttp.ClientError, TimeoutError) as err:
-            LOGGER.debug("Request failed: %s %s: %r", method, url, err)
+            _LOGGER.debug("Request failed: %s %s: %r", method, url, err)
             raise ConnectError(str(err)) from err
 
     # --- public API -----------------------------------------------------
 
     async def async_get_schools(self) -> list[School]:
-        # The site redirects to Default.aspx unless a session cookie exists, so
-        # open the start page first and send it as Referer.
-        start_url = SCHOOLS_BASE_URL + "/Default.aspx"
-        await self._request("GET", start_url)
-        url = SCHOOLS_BASE_URL + PATH_SCHOOLS
+        # A fresh session (no cookies) works: Init_RidskolorTS.aspx sets the session
+        # cookie and redirects to Init_Ridskolor.aspx, which lists the schools.
+        # LicNr is only a placeholder; no real school is needed.
         return parse_schools(
-            await self._request("GET", url, headers={"Referer": start_url})
+            await self._request(
+                "GET",
+                SCHOOLS_BASE_URL + PATH_SCHOOLS,
+                params={"LicNr": SCHOOLS_PLACEHOLDER_LICNR},
+            )
         )
 
     async def async_login(self) -> None:
@@ -157,7 +191,7 @@ class MinRidskolaClient:
         # 1) GET the school's login page (LicNr selects the school), 2) POST the
         # ASP.NET form incl. __VIEWSTATE/__EVENTVALIDATION.
         page = await self._request(
-            "GET", PATH_LOGIN_PAGE, params={"LicNr": self.school_id}
+            "GET", PATH_LOGIN_PAGE, params={"LicNr": self.school_id or ""}
         )
         form = parse_hidden_fields(page)
         form.update(
@@ -176,13 +210,13 @@ class MinRidskolaClient:
             if not hop:
                 break
             action, fields = hop
-            LOGGER.debug("Following auto-submit form -> %s", action)
+            _LOGGER.debug("Following auto-submit form -> %s", action)
             body = await self._request(
                 "POST", urljoin(self._last_url, action), data=fields
             )
         if not parse_login_result(body):
             title = re.search(r"<title>(.*?)</title>", body, re.DOTALL | re.IGNORECASE)
-            LOGGER.debug(
+            _LOGGER.debug(
                 "Login not accepted: final=%s title=%r bytes=%d",
                 self._last_url,
                 title.group(1).strip() if title else None,
@@ -195,9 +229,8 @@ class MinRidskolaClient:
                 )
             raise AuthError("Sign-in rejected or unexpected page")
         self._welcome_name = parse_welcome_name(body)
-        self._history_cache = None
         self._signed_in = True
-        LOGGER.debug("Signed in")
+        _LOGGER.debug("Signed in")
 
     async def _ensure_login(self) -> None:
         if not self._signed_in:
@@ -215,78 +248,107 @@ class MinRidskolaClient:
 
     async def async_logout(self) -> None:
         """Sign out (best effort, never raises) so no session lingers on the server."""
-        self._history_cache = None
         if not self._signed_in:
             return
         self._signed_in = False
         try:
             await self._request("GET", PATH_LOGOUT)
-            LOGGER.debug("Signed out")
+            _LOGGER.debug("Signed out")
         except (ConnectError, AuthError) as err:
-            LOGGER.debug("Logout failed (ignored): %r", err)
+            _LOGGER.debug("Logout failed (ignored): %r", err)
 
-    async def async_get_lessons(self, keep_session: bool = False) -> list[WeeklyLesson]:
-        """Fetch lessons. Signs out afterwards unless keep_session=True."""
+    def clear_cache(self) -> None:
+        """Forget cached pages so the next fetch reads everything again."""
+        self._detail_cache.clear()
+        self._history_cache = None
+
+    async def async_get_lessons(
+        self, keep_session: bool = False, fresh_details: bool = False
+    ) -> list[WeeklyLesson]:
+        """Fetch lessons. Signs out afterwards unless keep_session=True.
+
+        fresh_details=True uses the shorter detail cache (close to a lesson).
+        """
         try:
-            return await self._get_lessons()
+            return await self._get_lessons(
+                DETAIL_TTL_ACTIVE if fresh_details else DETAIL_TTL
+            )
         finally:
             if not keep_session:
                 await self.async_logout()
 
-    async def _get_lessons(self) -> list[WeeklyLesson]:
+    async def _get_lessons(self, detail_ttl: float) -> list[WeeklyLesson]:
+        reused_session = self._signed_in
         await self._ensure_login()
         try:
             body = await self._request("GET", PATH_LESSONS)
         except AuthError:
             # Session expired: one re-login, then retry once.
+            reused_session = False
             self._signed_in = False
             await self.async_login()
             body = await self._request("GET", PATH_LESSONS)
-        weekly = parse_lessons(body)
+        try:
+            weekly = parse_lessons(body)
+        except ParseError:
+            if not reused_session:
+                raise
+            # A kept session may have expired on the server, which then shows
+            # the login page instead of an error status. Sign in once more.
+            _LOGGER.debug("Kept session not accepted, signing in again")
+            self._signed_in = False
+            await self.async_login()
+            weekly = parse_lessons(await self._request("GET", PATH_LESSONS))
         now = time.monotonic()
         enriched: list[WeeklyLesson] = []
-        history: tuple = self._history_cache or ()
-        history_fetched = self._history_cache is not None
+        detail_opened = False
         for w in weekly:
             cached = self._detail_cache.get(w.key)
-            if cached and now - cached[0] < DETAIL_TTL:
-                enriched.append(replace(w, **cached[1]))
+            if cached and now - cached[0] < detail_ttl:
+                enriched.append(with_detail(w, cached[1]))
                 continue
+            detail_url = f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(w.key)}"
             try:
-                detail = parse_lesson_detail(
-                    await self._request(
-                        "GET", f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(w.key)}"
-                    )
-                )
+                detail = parse_lesson_detail(await self._request("GET", detail_url))
             except ParseError as err:
-                LOGGER.debug("Detail page not parsed for %s: %r", w.lesson_id, err)
+                _LOGGER.debug("Detail page not parsed for %s: %r", w.lesson_id, err)
                 enriched.append(w)
                 continue
-            self._detail_cache[w.key] = (now, detail)
-            # History is per child, not per lesson: fetch once per session.
-            if not history_fetched:
-                try:
-                    history = tuple(
-                        parse_history(await self._request("GET", PATH_HISTORY))
-                    )
-                except ParseError as err:
-                    LOGGER.debug("History not parsed: %r", err)
-                    history = ()
-                self._history_cache = history
-                history_fetched = True
-            enriched.append(replace(w, history=history, **detail))
-        # All details were cached (no detail request this cycle): still need history once.
-        if weekly and not history_fetched:
+            detail_opened = True
+            # Session-bound: shows the detail page opened just before.
             try:
+                days = parse_cancellations(
+                    await self._request("GET", PATH_CANCELLATIONS),
+                    detail.period_start or datetime.now(UTC).date(),
+                )
+            except ParseError as err:
+                _LOGGER.debug("Cancellations not parsed for %s: %r", w.lesson_id, err)
+                days = ()
+            detail = replace(detail, days=days)
+            self._detail_cache[w.key] = (now, detail)
+            enriched.append(with_detail(w, detail))
+        history = await self._get_history(weekly, now, detail_opened)
+        return [replace(w, history=history) for w in enriched]
+
+    async def _get_history(
+        self, weekly: list[WeeklyLesson], now: float, detail_opened: bool
+    ) -> tuple[HistoryEntry, ...]:
+        """Attendance history is per child, not per lesson, and changes rarely."""
+        if self._history_cache and now - self._history_cache[0] < HISTORY_TTL:
+            return self._history_cache[1]
+        if not weekly:
+            return ()
+        try:
+            if not detail_opened:
                 # The history page needs a lesson detail page opened in the same
                 # session, otherwise the site answers with an error page.
                 await self._request(
                     "GET", f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(weekly[0].key)}"
                 )
-                history = tuple(parse_history(await self._request("GET", PATH_HISTORY)))
-            except ParseError as err:
-                LOGGER.debug("History not parsed: %r", err)
-                history = ()
-            self._history_cache = history
-        # Apply the (once-per-session) history to every lesson, including cached ones.
-        return [replace(w, history=history) for w in enriched]
+            history = tuple(parse_history(await self._request("GET", PATH_HISTORY)))
+        except ParseError as err:
+            _LOGGER.debug("History not parsed: %r", err)
+            # Keep showing the last known history rather than none.
+            return self._history_cache[1] if self._history_cache else ()
+        self._history_cache = (now, history)
+        return history
