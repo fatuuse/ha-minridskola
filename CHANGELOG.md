@@ -1,3 +1,25 @@
+## 0.2.5
+- Sessionen loggas ut när det aktiva fönstret kring en lektion tar slut och vid fel, i stället för att lämnas öppen tills servern stänger den. Om en sparad session ändå har gått ut och sajten visar inloggningssidan loggar klienten in igen en gång i stället för att ge ett läsfel.
+- Mindre belastning: en vanlig uppdatering läser bara lektionssidan. Lektionsdetaljer och avbokningar återanvänds i 6 h (30 min nära en lektion) och närvarohistorik i 6 h, även mellan inloggningar. Knappen Uppdatera och debug-dumpen läser om allt.
+- Tester för config flow (val av skola, manuell skola, fel och återhämtning, flera barn, redan konfigurerad, reauth, alternativ). Körs med pytest-homeassistant-custom-component i CI och hoppas över utan det.
+- Python 3.13 i pyproject och alla workflows. hacs.json kräver Home Assistant 2025.2.0 eller senare.
+
+## 0.2.4
+- Granskning mot projektreglerna:
+  - Ny inloggning (reauth) när ridskolan nekar sparade uppgifter, i stället för ett fel utan åtgärd.
+  - Reparationsärende (Repairs) när en sida inte går att läsa; tas bort vid nästa lyckade hämtning.
+  - Sensorvärden och kalenderhändelse räknas ut vid ny data och varje minut, inte i properties. Sensorer använder entity_description.
+  - Kalenderrubriker och enheten för "Kommande lektioner" är översatta. Attributet `title` på "Nästa lektion" är ersatt av `kind`.
+  - Fel till användaren (uppdatering, knapp, inloggning) har översatta meddelanden.
+  - Manuellt skol-id valideras (NNNN-NNNN-NNNN).
+  - Lektionsdetaljer är en dataclass, dagstatus en StrEnum, konstanter Final, loggning per modul, PARALLEL_UPDATES satt.
+  - __init__.py är tunnare; klienten skapas i coordinatorn.
+  - Testerna är riktiga pytest-tester (27 st), inklusive API-klienten med mockade svar.
+- Avbokningssidan (Lekt_VisaLektion2.aspx) läses nu: stängda dagar (t.ex. jul) hoppas över i kalendern, teori markeras på rätt datum (ersätter veckogissningen när sidan finns) och avbokade datum visas som avbokade och räknas inte som kommande. Avbokat läses som ikryssad ruta, vilket inte setts på en riktig sida ännu. Detaljer och avbokningar cachas nu i 30 min (tidigare 6 h).
+- Skollistan: hämtas med ett anrop till Init_RidskolorTS.aspx?LicNr=0000-0000-0000 (platshållare, ingen riktig skola behövs). Servern sätter sessionscookie och redirectar till listan. Verifierat i webbläsare utan cookies; ej i Home Assistant.
+- README översatt till svenska (README.sv.md) och förklarar att skolan anges med ID-nummer vid manuell inmatning; samma text i dialogen. Exempel använder minridskola_-entiteter i stället för barnets namn.
+- Nytt workflow tag.yml: skapar tagg och GitHub-release från version i manifest.json vid push till main (pre-release om versionen har -suffix), och bygger zippen via release.yml. release.yml kan nu även anropas från andra workflows.
+
 ## 0.2.3
 - Testdata: barnets namn i test ersatt med påhittat.
 - Senaste häst: när alla lektionsdetaljer var cachade hämtades historiken utan att en lektionssida öppnats i sessionen, vilket gav felsida. Nu öppnas första lektionens detaljsida först.
