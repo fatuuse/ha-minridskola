@@ -133,8 +133,9 @@ class MinRidskolaSensor(MinRidskolaEntity, SensorEntity):
         self._attr_native_value = self.entity_description.value_fn(
             self.coordinator, now
         )
-        self._attr_extra_state_attributes = self.entity_description.attrs_fn(
-            self.coordinator, now
+        # Home Assistant expects a dict here; no attributes = empty dict.
+        self._attr_extra_state_attributes = (
+            self.entity_description.attrs_fn(self.coordinator, now) or {}
         )
 
     def _snapshot(self) -> tuple[object, ...]:
