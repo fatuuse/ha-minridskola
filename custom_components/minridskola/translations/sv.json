@@ -10,7 +10,7 @@
       },
       "school_manual": {
         "title": "Ridskola",
-        "description": "Ridskolelistan kunde inte läsas. Ange ridskola manuellt.",
+        "description": "Ridskolelistan kunde inte läsas. Ange skolans ID-nummer (NNNN-NNNN-NNNN) manuellt.",
         "data": {
           "school_id": "Ridskole-id",
           "school_name": "Ridskolans namn"
@@ -30,16 +30,27 @@
         "data": {
           "child_id": "Barn"
         }
+      },
+      "reauth_confirm": {
+        "title": "Logga in igen",
+        "description": "Ridskolan nekade den sparade inloggningen för {school}. Ange personnummer eller användarnamn och lösenord igen.",
+        "data": {
+          "username": "Personnummer eller användarnamn",
+          "password": "Lösenord"
+        }
       }
     },
     "error": {
       "invalid_auth": "Fel användarnamn eller lösenord.",
       "cannot_connect": "Kan inte ansluta till sidan.",
       "parse_error": "Oväntat sidinnehåll. Aktivera debug och skapa en dump.",
-      "no_children": "Inga barn hittades för kontot."
+      "no_children": "Inga barn hittades för kontot.",
+      "invalid_school_id": "ID-numret ska ha formatet NNNN-NNNN-NNNN.",
+      "wrong_account": "Inloggningen tillhör ett annat barn än det som är konfigurerat."
     },
     "abort": {
-      "already_configured": "Barnet är redan tillagt."
+      "already_configured": "Barnet är redan tillagt.",
+      "reauth_successful": "Inloggad igen."
     }
   },
   "options": {
@@ -73,7 +84,8 @@
         "name": "Nästa lektion"
       },
       "upcoming_count": {
-        "name": "Kommande lektioner"
+        "name": "Kommande lektioner",
+        "unit_of_measurement": "lektioner"
       },
       "last_horse": {
         "name": "Senaste häst"
@@ -83,6 +95,32 @@
       "refresh": {
         "name": "Uppdatera data"
       }
+    }
+  },
+  "selector": {
+    "event_title": {
+      "options": {
+        "lesson": "Ridlektion",
+        "theory": "Ridlektion (teori)",
+        "cancelled": "Ridlektion - avbokad"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Ridskolan nekade inloggningen."
+    },
+    "update_failed": {
+      "message": "Kunde inte hämta lektioner ({error})."
+    },
+    "refresh_failed": {
+      "message": "Uppdateringen misslyckades. Se loggen för detaljer."
+    }
+  },
+  "issues": {
+    "parse_failed": {
+      "title": "Min Ridskola: oväntat sidinnehåll för {title}",
+      "description": "Webbplatsen svarade med en sida som integrationen inte kunde läsa. Sajten kan ha ändrats. Skapa en debug-dump under integrationens alternativ och rapportera den, eller uppdatera integrationen."
     }
   }
 }
