@@ -1,96 +1,83 @@
-"""Run with: python3 tests/test_summaries.py (no Home Assistant needed)."""
+"""Tests for pure helpers in summaries.py."""
 
-import importlib.util
-import pathlib
-from datetime import UTC, datetime, timedelta
+from __future__ import annotations
 
-path = (
-    pathlib.Path(__file__).parent.parent / "custom_components/minridskola/summaries.py"
-)
-spec = importlib.util.spec_from_file_location("summaries", path)
-mod = importlib.util.module_from_spec(spec)
-import sys
+from datetime import UTC, datetime, time, timedelta
 
-sys.modules["summaries"] = mod  # needed for dataclasses
-spec.loader.exec_module(mod)
+from minridskola import summaries
+from minridskola.summaries import Lesson, WeeklyLesson
 
-now = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
+NOW = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
 
 
-def lesson(i, start_h, cancelled=False, dur=1):
-    s = now + timedelta(hours=start_h)
-    return mod.Lesson(
-        str(i), s, s + timedelta(hours=dur), "Test lesson", cancelled=cancelled
+def _lesson(
+    lesson_id: str, start_h: float, *, cancelled: bool = False, dur: float = 1
+) -> Lesson:
+    start = NOW + timedelta(hours=start_h)
+    return Lesson(lesson_id, start, start + timedelta(hours=dur), cancelled=cancelled)
+
+
+LESSONS = [
+    _lesson("1", -5),
+    _lesson("2", 48),
+    _lesson("3", 24, cancelled=True),
+    _lesson("4", 3),
+    _lesson("5", -0.5),
+]
+
+
+def test_upcoming_skips_ended_and_cancelled() -> None:
+    assert [x.lesson_id for x in summaries.upcoming(LESSONS, NOW)] == ["5", "4", "2"]
+    assert [x.lesson_id for x in summaries.upcoming(LESSONS, NOW, days=1)] == [
+        "5",
+        "4",
+    ]
+
+
+def test_next_lesson_includes_ongoing() -> None:
+    nxt = summaries.next_lesson(LESSONS, NOW)
+    assert nxt is not None
+    assert nxt.lesson_id == "5"
+    assert summaries.next_lesson([], NOW) is None
+
+
+def _delay(lessons: list[Lesson]) -> timedelta:
+    return summaries.next_update_delay(
+        lessons,
+        NOW,
+        idle=timedelta(hours=24),
+        active=timedelta(minutes=15),
+        lead=timedelta(hours=1),
     )
 
 
-lessons = [
-    lesson(1, -5),
-    lesson(2, 48),
-    lesson(3, 24, cancelled=True),
-    lesson(4, 3),
-    lesson(5, -0.5, dur=1),
-]
+def test_delay_idle_without_lessons() -> None:
+    assert _delay([]) == timedelta(hours=24)
 
-assert [l.lesson_id for l in mod.upcoming(lessons, now)] == ["5", "4", "2"]
-assert mod.next_lesson(lessons, now).lesson_id == "5"  # ongoing counts
-assert [l.lesson_id for l in mod.upcoming(lessons, now, days=1)] == ["5", "4"]
-assert mod.next_lesson([], now) is None
-print("ok")
 
-# next_update_delay
-# No upcoming lessons → idle
-assert mod.next_update_delay(
-    [],
-    now,
-    idle=timedelta(hours=24),
-    active=timedelta(minutes=15),
-    lead=timedelta(hours=1),
-) == timedelta(hours=24)
+def test_delay_until_active_window() -> None:
+    assert _delay([_lesson("x", 2)]) == timedelta(hours=1)
 
-# Lesson starts in 2 h → returns time until 1 h before (1 h), capped to idle
-L2 = mod.Lesson("x", now + timedelta(hours=2), now + timedelta(hours=3), "T")
-d = mod.next_update_delay(
-    [L2],
-    now,
-    idle=timedelta(hours=24),
-    active=timedelta(minutes=15),
-    lead=timedelta(hours=1),
-)
-assert d == timedelta(hours=1), d
 
-# Lesson starts in 30 min (< lead 1h) → active window open
-L3 = mod.Lesson(
-    "y", now + timedelta(minutes=30), now + timedelta(hours=1, minutes=30), "T"
-)
-d = mod.next_update_delay(
-    [L3],
-    now,
-    idle=timedelta(hours=24),
-    active=timedelta(minutes=15),
-    lead=timedelta(hours=1),
-)
-assert d == timedelta(minutes=15), d
-print("schedule ok")
+def test_delay_active_window() -> None:
+    assert _delay([_lesson("y", 0.5)]) == timedelta(minutes=15)
 
-# kind (TEORI) only applies to the current week; a message naming a week only to that week
-from datetime import time as _time
 
-mon = datetime(2026, 11, 30, 8, 0, tzinfo=UTC)  # ISO week 49
-w = mod.WeeklyLesson(
-    "a",
-    0,
-    _time(17, 15),
-    _time(18, 15),
-    kind="TEORI",
-    message="Kunskapsvecka v 49. Under vecka 49 är alla ridlektioner utbytta.",
-)
-w2 = mod.WeeklyLesson("b", 0, _time(18, 15), _time(19, 15), message="Ta med hjälm")
-res = mod.expand_weekly([w, w2], mon, weeks=2)
-by_day = {(r.lesson_id.split("_")[0], r.start.date().isoformat()): r for r in res}
-assert by_day[("a", "2026-11-30")].title == "Ridlektion (TEORI)"
-assert by_day[("a", "2026-11-30")].note is not None
-assert by_day[("a", "2026-12-07")].title == "Ridlektion"
-assert by_day[("a", "2026-12-07")].note is None
-assert by_day[("b", "2026-12-07")].note == "Ta med hjälm"
-print("week-scoped kind/message ok")
+def test_kind_and_message_scoped_to_week() -> None:
+    monday = datetime(2026, 11, 30, 8, 0, tzinfo=UTC)  # ISO week 49
+    a = WeeklyLesson(
+        "a",
+        0,
+        time(17, 15),
+        time(18, 15),
+        kind="TEORI",
+        message="Kunskapsvecka v 49. Under vecka 49 är alla ridlektioner utbytta.",
+    )
+    b = WeeklyLesson("b", 0, time(18, 15), time(19, 15), message="Ta med hjälm")
+    res = summaries.expand_weekly([a, b], monday, weeks=2)
+    by_key = {(r.lesson_id.split("_")[0], r.start.date().isoformat()): r for r in res}
+    assert by_key[("a", "2026-11-30")].kind == "TEORI"
+    assert by_key[("a", "2026-11-30")].note is not None
+    assert by_key[("a", "2026-12-07")].kind is None
+    assert by_key[("a", "2026-12-07")].note is None
+    assert by_key[("b", "2026-12-07")].note == "Ta med hjälm"

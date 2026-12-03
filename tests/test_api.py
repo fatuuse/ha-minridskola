@@ -1,0 +1,268 @@
+"""API client tests with a fake HTTP session (no network)."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from types import TracebackType
+from typing import Self
+
+import pytest
+from conftest import FIXTURES
+from minridskola.api import MinRidskolaClient
+from minridskola.errors import AuthError, ParseError
+
+USERNAME = "000101-0000"  # invented
+PASSWORD = "secret-test-password"  # invented
+
+LOGIN_PAGE = (
+    '<form action="./Init_LoggaIn.aspx">'
+    '<input type="hidden" name="__VIEWSTATE" value="vs" />'
+    '<input type="hidden" name="__EVENTVALIDATION" value="ev" /></form>'
+)
+START_PAGE = (
+    '<span id="ContentPlaceHolder1_labWelcomeBig">Välkommen <b>Test Child A!</b></span>'
+)
+SCHOOLS_PAGE = (
+    '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">'
+    "Test Ridskola A</span>, TESTORT A</td>" + " " * 3000
+)
+
+
+def _fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+@dataclass
+class FakeResponse:
+    """Minimal stand-in for aiohttp's response."""
+
+    status: int
+    body: str
+    url: str
+    history: list[FakeResponse] = field(default_factory=list)
+
+    async def text(self) -> str:
+        return self.body
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        return None
+
+
+Route = Callable[[str, dict[str, str] | None], tuple[int, str]]
+
+
+class FakeSession:
+    """Serves pages by path and records every request."""
+
+    def __init__(self, routes: dict[str, Route]) -> None:
+        self.routes = routes
+        self.calls: list[tuple[str, str, dict[str, str] | None]] = []
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        params: dict[str, str] | None = None,
+        data: dict[str, str] | None = None,
+        **_kwargs: object,
+    ) -> FakeResponse:
+        path = "/" + url.split("://", 1)[1].split("/", 1)[1].split("?", 1)[0]
+        self.calls.append((method, path, params or data))
+        status, body = self.routes[path](method, data)
+        return FakeResponse(status, body, url)
+
+    def paths(self) -> list[str]:
+        return [p for _, p, _ in self.calls]
+
+
+def _page(body: str, status: int = 200) -> Route:
+    return lambda _m, _d: (status, body)
+
+
+def _routes(overrides: dict[str, Route] | None = None) -> dict[str, Route]:
+    routes: dict[str, Route] = {
+        "/Default3.aspx": _page(LOGIN_PAGE),
+        "/Init_LoggaIn.aspx": _page(START_PAGE),
+        "/Exit_Utloggning.aspx": _page("<html>bye</html>"),
+        "/XenoWebb/Lektioner/Lekt_Start.aspx": _page(_fixture("lekt_start.html")),
+        "/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx": _page(
+            _fixture("lekt_visa0.html")
+        ),
+        "/XenoWebb/Lektioner/Lekt_VisaLektion2.aspx": _page(
+            _fixture("lekt_visa2.html")
+        ),
+        "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx": _page(
+            _fixture("lekt_visa3.html")
+        ),
+        "/Init_RidskolorTS.aspx": _page(SCHOOLS_PAGE),
+    }
+    routes.update(overrides or {})
+    return routes
+
+
+def _client(session: FakeSession) -> MinRidskolaClient:
+    return MinRidskolaClient(
+        session,  # type: ignore[arg-type]
+        school_id="1111-1111-1111",
+        username=USERNAME,
+        password=PASSWORD,
+    )
+
+
+def test_get_schools_uses_placeholder() -> None:
+    session = FakeSession(_routes())
+    schools = asyncio.run(_client(session).async_get_schools())
+    assert [s.school_id for s in schools] == ["1111-1111-1111"]
+    assert session.calls == [
+        ("GET", "/Init_RidskolorTS.aspx", {"LicNr": "0000-0000-0000"})
+    ]
+
+
+def test_get_lessons_full_flow(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    session = FakeSession(_routes())
+    weekly = asyncio.run(_client(session).async_get_lessons())
+    assert len(weekly) == 1
+    lesson = weekly[0]
+    assert lesson.period_end is not None
+    assert lesson.days  # cancellations page parsed
+    assert lesson.history  # history page parsed
+    paths = session.paths()
+    # The cancellations and history pages are session-bound: a detail page first.
+    assert paths.index("/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx") < paths.index(
+        "/XenoWebb/Lektioner/Lekt_VisaLektion2.aspx"
+    )
+    assert paths[-1] == "/Exit_Utloggning.aspx"  # signed out afterwards
+    assert PASSWORD not in caplog.text
+    assert USERNAME not in caplog.text
+
+
+LESSONS = "/XenoWebb/Lektioner/Lekt_Start.aspx"
+DETAIL = "/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx"
+CANCELLATIONS = "/XenoWebb/Lektioner/Lekt_VisaLektion2.aspx"
+HISTORY = "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx"
+
+
+def test_second_fetch_reads_only_lessons_page() -> None:
+    session = FakeSession(_routes())
+    client = _client(session)
+    asyncio.run(client.async_get_lessons())
+    session.calls.clear()
+    weekly = asyncio.run(client.async_get_lessons())  # details and history cached
+    paths = session.paths()
+    assert LESSONS in paths
+    assert DETAIL not in paths
+    assert CANCELLATIONS not in paths
+    assert HISTORY not in paths
+    assert weekly[0].days  # cached cancellations kept
+    assert weekly[0].history  # cached history kept
+
+
+def test_expired_history_opens_detail_page_first() -> None:
+    session = FakeSession(_routes())
+    client = _client(session)
+    asyncio.run(client.async_get_lessons())
+    client._history_cache = (-1e9, ())  # expired
+    session.calls.clear()
+    asyncio.run(client.async_get_lessons())
+    paths = session.paths()
+    assert paths.index(DETAIL) < paths.index(HISTORY)
+
+
+def test_fresh_details_and_clear_cache() -> None:
+    session = FakeSession(_routes())
+    client = _client(session)
+    asyncio.run(client.async_get_lessons())
+    for key, (_ts, detail) in client._detail_cache.items():
+        client._detail_cache[key] = (time.monotonic() - 3600, detail)  # 1 h old
+    session.calls.clear()
+    asyncio.run(client.async_get_lessons())
+    assert DETAIL not in session.paths()  # within the normal 6 h
+    session.calls.clear()
+    asyncio.run(client.async_get_lessons(fresh_details=True))
+    assert CANCELLATIONS in session.paths()  # older than 30 min near a lesson
+    client.clear_cache()
+    session.calls.clear()
+    asyncio.run(client.async_get_lessons())
+    assert HISTORY in session.paths()
+
+
+def test_rejected_login_raises_auth_error() -> None:
+    session = FakeSession(_routes({"/Init_LoggaIn.aspx": _page("<html>fel</html>")}))
+    with pytest.raises(AuthError):
+        asyncio.run(_client(session).async_get_lessons())
+
+
+def test_expired_session_signs_in_again() -> None:
+    state = {"lessons": 0}
+
+    def lessons(_m: str, _d: dict[str, str] | None) -> tuple[int, str]:
+        state["lessons"] += 1
+        if state["lessons"] == 1:
+            return 403, "expired"
+        return 200, _fixture("lekt_start.html")
+
+    routes = _routes()
+    routes["/XenoWebb/Lektioner/Lekt_Start.aspx"] = lessons
+    session = FakeSession(routes)
+    weekly = asyncio.run(_client(session).async_get_lessons())
+    assert len(weekly) == 1
+    assert session.paths().count("/Init_LoggaIn.aspx") == 2
+
+
+def test_unexpected_lessons_page_raises_parse_error() -> None:
+    routes = _routes()
+    routes["/XenoWebb/Lektioner/Lekt_Start.aspx"] = _page("<html>?</html>")
+    with pytest.raises(ParseError):
+        asyncio.run(_client(FakeSession(routes)).async_get_lessons())
+
+
+def test_children_use_hashed_id() -> None:
+    children = asyncio.run(_client(FakeSession(_routes())).async_get_children())
+    assert len(children) == 1
+    assert children[0].name == "Test Child A"
+    assert USERNAME not in children[0].child_id
+
+
+def test_expired_kept_session_signs_in_again() -> None:
+    # The server shows the login page (status 200) for an expired session.
+    session = FakeSession(_routes())
+    client = _client(session)
+    asyncio.run(client.async_get_lessons(keep_session=True))
+    routes = session.routes
+    real = routes[LESSONS]
+    state = {"first": True}
+
+    def lessons(method: str, data: dict[str, str] | None) -> tuple[int, str]:
+        if state["first"]:
+            state["first"] = False
+            return 200, LOGIN_PAGE
+        return real(method, data)
+
+    routes[LESSONS] = lessons
+    session.calls.clear()
+    weekly = asyncio.run(client.async_get_lessons())
+    assert len(weekly) == 1
+    assert session.paths().count("/Init_LoggaIn.aspx") == 1
+
+
+def test_fresh_login_with_wrong_page_still_raises() -> None:
+    routes = _routes()
+    routes[LESSONS] = _page(LOGIN_PAGE)
+    session = FakeSession(routes)
+    with pytest.raises(ParseError):
+        asyncio.run(_client(session).async_get_lessons())
+    assert session.paths().count("/Init_LoggaIn.aspx") == 1  # no retry loop
