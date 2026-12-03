@@ -2,42 +2,46 @@
 
 from __future__ import annotations
 
-import logging
+from typing import Final
 
-DOMAIN = "minridskola"
-LOGGER = logging.getLogger(__package__)
+DOMAIN: Final = "minridskola"
 
-BASE_URL = "https://ww2.minridskola.se"
+BASE_URL: Final = "https://ww2.minridskola.se"
 
-CONF_SCHOOL_ID = "school_id"
-CONF_SCHOOL_NAME = "school_name"
-CONF_CHILD_ID = "child_id"
-CONF_CHILD_NAME = "child_name"
-CONF_USERNAME = "username"
-CONF_PASSWORD = "password"
-CONF_DEBUG = "debug"
+CONF_SCHOOL_ID: Final = "school_id"
+CONF_SCHOOL_NAME: Final = "school_name"
+CONF_CHILD_ID: Final = "child_id"
+CONF_CHILD_NAME: Final = "child_name"
+CONF_USERNAME: Final = "username"
+CONF_PASSWORD: Final = "password"
+CONF_DEBUG: Final = "debug"
 
 # Update schedule: once a day, but every 15 min from 1 h before a lesson until it ends.
-IDLE_INTERVAL_HOURS = 24
-ACTIVE_INTERVAL_MINUTES = 15
-ACTIVE_LEAD_MINUTES = 60
+IDLE_INTERVAL_HOURS: Final = 24
+ACTIVE_INTERVAL_MINUTES: Final = 15
+ACTIVE_LEAD_MINUTES: Final = 60
 
-DEBUG_DIR = "minridskola_debug"
-DEBUG_BUFFER_SIZE = 20
+DEBUG_DIR: Final = "minridskola_debug"
+DEBUG_BUFFER_SIZE: Final = 20
 
-SCHOOLS_BASE_URL = (
+SCHOOLS_BASE_URL: Final = (
     "https://www.minridskola.se"  # skolval ligger här, ww2 redirectar till Default.aspx
 )
-PATH_SCHOOLS = "/Init_Ridskolor.aspx"
-PATH_LOGIN_PAGE = "/Default3.aspx"  # ?LicNr=<school id>
-PATH_LOGIN_POST = "/Init_LoggaIn.aspx"
-PATH_LOGOUT = "/Exit_Utloggning.aspx"
-PATH_START = "/XenoWebb/Main_Start.aspx"
-PATH_LESSON_DETAIL = (
+PATH_SCHOOLS: Final = (
+    "/Init_RidskolorTS.aspx"  # what the login page's school button opens
+)
+SCHOOL_ID_PATTERN: Final = r"\d{4}-\d{4}-\d{4}"
+SCHOOLS_PLACEHOLDER_LICNR: Final = "0000-0000-0000"  # not a real school
+PATH_LOGIN_PAGE: Final = "/Default3.aspx"  # ?LicNr=<school id>
+PATH_LOGIN_POST: Final = "/Init_LoggaIn.aspx"
+PATH_LOGOUT: Final = "/Exit_Utloggning.aspx"
+PATH_START: Final = "/XenoWebb/Main_Start.aspx"
+PATH_LESSON_DETAIL: Final = (
     "/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx"  # ?KNummerPlats=<raw id>
 )
-PATH_HISTORY = "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx"  # session-bound: open detail page first
-PATH_LESSONS = "/XenoWebb/Lektioner/Lekt_Start.aspx"
-LOGIN_FIELD_USER = "ctl00$ContentPlaceHolder1$txbUserName"
-LOGIN_FIELD_PASS = "ctl00$ContentPlaceHolder1$txbUserPasswd"
-LOGIN_FIELD_SUBMIT = "ctl00$ContentPlaceHolder1$butSubmit"
+PATH_HISTORY: Final = "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx"  # session-bound: open detail page first
+PATH_LESSONS: Final = "/XenoWebb/Lektioner/Lekt_Start.aspx"
+PATH_CANCELLATIONS: Final = "/XenoWebb/Lektioner/Lekt_VisaLektion2.aspx"  # session-bound: open detail page first
+LOGIN_FIELD_USER: Final = "ctl00$ContentPlaceHolder1$txbUserName"
+LOGIN_FIELD_PASS: Final = "ctl00$ContentPlaceHolder1$txbUserPasswd"
+LOGIN_FIELD_SUBMIT: Final = "ctl00$ContentPlaceHolder1$butSubmit"

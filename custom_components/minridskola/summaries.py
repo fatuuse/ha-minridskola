@@ -3,8 +3,22 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
+from enum import StrEnum
+from typing import Final
+
+
+class DayStatus(StrEnum):
+    """Status of one date on the cancellations page."""
+
+    NORMAL = "normal"
+    THEORY = "theory"
+    CANCELLED = "cancelled"
+    CLOSED = "closed"
+
+
+THEORY_KIND: Final = "TEORI"
 
 
 @dataclass(frozen=True)
@@ -24,7 +38,7 @@ class Lesson:
     lesson_id: str
     start: datetime
     end: datetime
-    title: str
+    kind: str | None = None  # e.g. TEORI; the calendar builds a translated title
     instructor: str | None = None
     horse: str | None = None
     location: str | None = None
@@ -61,6 +75,29 @@ class WeeklyLesson:
     period_end: date | None = None
     message: str | None = None  # message from the instructor
     history: tuple[HistoryEntry, ...] = ()
+    # Per-date status from the cancellations page
+    days: tuple[tuple[date, DayStatus], ...] = ()
+
+
+@dataclass(frozen=True)
+class LessonDetail:
+    """Data from a lesson's detail and cancellations pages."""
+
+    period_start: date | None = None
+    period_end: date | None = None
+    message: str | None = None
+    days: tuple[tuple[date, DayStatus], ...] = ()
+
+
+def with_detail(lesson: WeeklyLesson, detail: LessonDetail) -> WeeklyLesson:
+    """Return the weekly lesson with data from its detail pages."""
+    return replace(
+        lesson,
+        period_start=detail.period_start,
+        period_end=detail.period_end,
+        message=detail.message,
+        days=detail.days,
+    )
 
 
 _WEEK_REF_RE = re.compile(r"\b(?:v|vecka)\s*(\d{1,2})\b", re.IGNORECASE)
@@ -80,7 +117,7 @@ def expand_weekly(
     """Expand weekly lessons into dated lessons from today and `weeks` weeks ahead.
 
     Occurrences are limited to the lesson period (from the detail page) when known.
-    Per-date cancellations and breaks are not handled yet.
+    Per-date status (closed, theory, cancelled) comes from the cancellations page.
     """
     today = now.date()
     result: list[Lesson] = []
@@ -93,21 +130,30 @@ def expand_weekly(
                 w.period_end and day > w.period_end
             ):
                 continue
+            status = dict(w.days).get(day)
+            if status is DayStatus.CLOSED:
+                continue
+            if w.days:
+                # The cancellations page lists every date in the period, so it is
+                # the source for the lesson type of that date.
+                kind = THEORY_KIND if status is DayStatus.THEORY else None
+            elif day.isocalendar()[:2] == today.isocalendar()[:2]:
+                # Without that page the site only shows this week's kind.
+                kind = w.kind
+            else:
+                kind = None
             week = day.isocalendar().week
-            # The site only shows this week's kind (e.g. TEORI), so it is not
-            # carried over to later weeks.
-            kind = w.kind if day.isocalendar()[:2] == today.isocalendar()[:2] else None
-            note = w.message if _message_applies(w.message, week) else None
             result.append(
                 Lesson(
                     lesson_id=f"{w.lesson_id}_{day.isoformat()}",
                     start=datetime.combine(day, w.start_time, tzinfo=now.tzinfo),
                     end=datetime.combine(day, w.end_time, tzinfo=now.tzinfo),
-                    title="Ridlektion" + (f" ({kind})" if kind else ""),
+                    kind=kind,
                     instructor=w.instructor,
                     horse=w.horse,
                     location=w.place,
-                    note=note,
+                    cancelled=status is DayStatus.CANCELLED,
+                    note=w.message if _message_applies(w.message, week) else None,
                 )
             )
     return sorted(result, key=lambda l: l.start)

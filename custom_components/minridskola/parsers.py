@@ -1,7 +1,7 @@
 """Parsers for minridskola pages. Pure functions, no HA imports.
 
-All parsers are STUBS until real HTML/JSON samples are available.
-They raise ParseError so a missing implementation never looks like "no data".
+Parsers raise ParseError when the expected content is missing, so a changed or
+wrong page never looks like "no data".
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import re
 from datetime import date, time
 
 from .errors import ParseError
-from .summaries import HistoryEntry, School, WeeklyLesson
+from .summaries import DayStatus, HistoryEntry, LessonDetail, School, WeeklyLesson
 
 
 def parse_schools(html: str) -> list[School]:
@@ -21,7 +21,7 @@ def parse_schools(html: str) -> list[School]:
       onclick="SaveLicNr('XXXX-XXXX-XXXX')"
       <span class="Xe-Fet">School Name</span>, CITY
 
-    Schools with onclick="OpenEjAnsluten()" are not connected – skip them.
+    Schools with onclick="OpenEjAnsluten()" are not connected - skip them.
     The test school (w3-text-grey) is included; callers may filter it.
     """
     # Match only entries with a real LicNr
@@ -47,7 +47,7 @@ def parse_schools(html: str) -> list[School]:
                 "parse_schools: got redirect/login page instead of school list"
             )
         raise ParseError(
-            "parse_schools: no schools found – page structure may have changed"
+            "parse_schools: no schools found - page structure may have changed"
         )
     return schools
 
@@ -189,21 +189,23 @@ _MESSAGE_RE = re.compile(
 )
 
 
-def parse_lesson_detail(html: str) -> dict:
+def parse_lesson_detail(html: str) -> LessonDetail:
     """Parse Lekt_VisaLektion0: lesson period and message from the instructor."""
     if "Lektionsuppgifter" not in html:
         raise ParseError("'Lektionsuppgifter' not found on lesson detail page")
-    result: dict = {"period_start": None, "period_end": None, "message": None}
+    period_start: date | None = None
+    period_end: date | None = None
+    message: str | None = None
     m = _PERIOD_RE.search(html)
     if m:
         y1, m1, d1, y2, m2, d2 = (int(x) for x in m.groups())
-        result["period_start"] = date(y1, m1, d1)
-        result["period_end"] = date(y2, m2, d2)
+        period_start = date(y1, m1, d1)
+        period_end = date(y2, m2, d2)
     m = _MESSAGE_RE.search(html)
     if m:
         text = _text(m.group(1))
-        result["message"] = re.sub(r"\n{3,}", "\n\n", text) or None
-    return result
+        message = re.sub(r"\n{3,}", "\n\n", text) or None
+    return LessonDetail(period_start, period_end, message)
 
 
 _HISTORY_RE = re.compile(
@@ -229,3 +231,74 @@ def parse_history(html: str) -> list[HistoryEntry]:
         else:
             entries.append(HistoryEntry(int(year), int(week), horse=text))
     return entries
+
+
+_MONTHS = {
+    m: i
+    for i, m in enumerate(
+        (
+            "jan",
+            "feb",
+            "mar",
+            "apr",
+            "maj",
+            "jun",
+            "jul",
+            "aug",
+            "sep",
+            "okt",
+            "nov",
+            "dec",
+        ),
+        start=1,
+    )
+}
+_CANCEL_ITEM_RE = re.compile(
+    r'<span class="([^"]*)"[^>]*>\s*<input id="ContentPlaceHolder1_cbS\d+"([^>]*)/>'
+    r"\s*<label[^>]*>(.*?)</label>",
+    re.DOTALL,
+)
+_CANCEL_LABEL_RE = re.compile(r"(\d{1,2})\s+([a-zåäö]{3})", re.IGNORECASE)
+
+
+def parse_cancellations(html: str, ref: date) -> tuple[tuple[date, DayStatus], ...]:
+    """Parse Lekt_VisaLektion2 ('Avbokningar') into (date, status) pairs.
+
+    Status is 'closed' (red, 'stängd'), 'cancelled' (checkbox ticked), 'theory'
+    (blue) or 'normal'. The labels carry no year, so it is derived from `ref`
+    (the lesson period start) and rolls over when the month number drops.
+    The ticked-checkbox form of a cancelled date has not been seen on a real
+    page yet.
+    """
+    start = html.find('id="ContentPlaceHolder1_Panel1"')
+    if start < 0:
+        raise ParseError("'Avbokningar' panel not found on cancellations page")
+    end = html.find('id="ContentPlaceHolder1_Panel2"', start)
+    panel = html[start : end if end > 0 else len(html)]
+    items = _CANCEL_ITEM_RE.findall(panel)
+    if not items:
+        raise ParseError("No dates found on cancellations page")
+    result: list[tuple[date, DayStatus]] = []
+    year = ref.year
+    prev_month = 0
+    for css, input_attrs, label in items:
+        text = htmllib.unescape(label).replace("\xa0", " ")
+        m = _CANCEL_LABEL_RE.search(text)
+        month = _MONTHS.get(m.group(2).lower()) if m else None
+        if not m or month is None:
+            raise ParseError(f"Cannot read date from cancellation label: {text!r}")
+        if prev_month and month < prev_month:
+            year += 1
+        prev_month = month
+        day = date(year, month, int(m.group(1)))
+        low = text.lower()
+        if "stängd" in low or "AvbokningsTextStangd" in css or "color:Red" in css:
+            status = DayStatus.CLOSED
+        elif "checked" in input_attrs:
+            status = DayStatus.CANCELLED
+        elif "teori" in low or "(t)" in low or "AvbokningsTextTeori" in css:
+            status = DayStatus.THEORY
+        else:
+            status = DayStatus.NORMAL
+        result.append((day, status))
+    return tuple(result)

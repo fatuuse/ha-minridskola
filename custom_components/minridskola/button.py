@@ -2,31 +2,47 @@
 
 from __future__ import annotations
 
-from homeassistant.components.button import ButtonEntity
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+import logging
 
-from .const import LOGGER
-from .coordinator import MinRidskolaCoordinator
+from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+
+from .const import DOMAIN
+from .coordinator import MinRidskolaConfigEntry
 from .entity import MinRidskolaEntity
+
+_LOGGER = logging.getLogger(__name__)
+
+PARALLEL_UPDATES = 1
+
+REFRESH = ButtonEntityDescription(key="refresh", translation_key="refresh")
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: MinRidskolaConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities([RefreshButton(entry.runtime_data)])
+    """Set up the refresh button."""
+    async_add_entities([RefreshButton(entry.runtime_data, REFRESH)])
 
 
 class RefreshButton(MinRidskolaEntity, ButtonEntity):
-    def __init__(self, coordinator: MinRidskolaCoordinator) -> None:
-        super().__init__(coordinator, "refresh")
+    """Fetch new data now."""
+
+    # Stay pressable after a failed update so the user can retry.
+    _attr_available = True
 
     @property
     def available(self) -> bool:
-        # Stay pressable after a failed update so the user can retry.
-        return True
+        return self._attr_available
 
     async def async_press(self) -> None:
-        LOGGER.debug("Manual refresh requested")
-        await self.coordinator.async_refresh()
+        _LOGGER.debug("Manual refresh requested")
+        await self.coordinator.async_force_refresh()
+        if not self.coordinator.last_update_success:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="refresh_failed"
+            )
