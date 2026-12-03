@@ -20,4 +20,6 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repo root must be importable so tests can import custom_components.minridskola.
+pythonpath = ["."]
 asyncio_mode = "auto"
