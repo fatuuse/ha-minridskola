@@ -10,7 +10,7 @@ English: [README.md](README.md)
 - Sensorer: `Nästa lektion`, `Kommande lektioner`, `Senaste häst` (från närvarohistoriken)
 
 ## Uppdateringsschema
-Inaktiv: en gång per dygn. Aktiv: var 15:e minut från 1 timme före en lektion tills lektionen slutar. Använd knappen Uppdatera för att tvinga fram en uppdatering direkt.
+En gång per dygn, och kring varje lektion var 15:e minut från 60 minuter före start till 30 minuter efter slut. Under den tiden hålls sessionen öppen, så varje uppdatering läser bara lektionssidan. Utloggning sker vid sista uppdateringen. Lektionsdetaljer och avbokningar läses vid första uppdateringen, närvarohistoriken vid den sista. Knappen Uppdatera läser om allt direkt.
 
 ## Installation
 Inställningar > Enheter och tjänster > Lägg till integration > Min Ridskola: välj skola, ange användarnamn och lösenord, välj barn.
