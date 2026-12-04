@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from types import TracebackType
@@ -170,29 +169,26 @@ async def test_second_fetch_reads_only_lessons_page() -> None:
     assert weekly[0].history  # cached history kept
 
 
-async def test_expired_history_opens_detail_page_first() -> None:
+async def test_refresh_history_opens_detail_page_first() -> None:
     session = FakeSession(_routes())
     client = _client(session)
     await client.async_get_lessons()
-    client._history_cache = (-1e9, ())  # expired
     session.calls.clear()
-    await client.async_get_lessons()
+    await client.async_get_lessons(refresh_history=True)
     paths = session.paths()
     assert paths.index(DETAIL) < paths.index(HISTORY)
+    assert CANCELLATIONS not in paths  # details still cached
 
 
-async def test_fresh_details_and_clear_cache() -> None:
+async def test_refresh_details_and_clear_cache() -> None:
     session = FakeSession(_routes())
     client = _client(session)
     await client.async_get_lessons()
-    for key, (_ts, detail) in client._detail_cache.items():
-        client._detail_cache[key] = (time.monotonic() - 3600, detail)  # 1 h old
     session.calls.clear()
-    await client.async_get_lessons()
-    assert DETAIL not in session.paths()  # within the normal 6 h
-    session.calls.clear()
-    await client.async_get_lessons(fresh_details=True)
-    assert CANCELLATIONS in session.paths()  # older than 30 min near a lesson
+    await client.async_get_lessons(refresh_details=True)
+    paths = session.paths()
+    assert CANCELLATIONS in paths
+    assert HISTORY not in paths  # history only when asked for
     client.clear_cache()
     session.calls.clear()
     await client.async_get_lessons()

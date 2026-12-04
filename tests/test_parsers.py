@@ -161,3 +161,28 @@ def test_login_result_and_name() -> None:
     assert parsers.parse_login_result(html)
     assert parsers.parse_welcome_name(html) == "Test Child A"
     assert not parsers.parse_login_result("<html>login</html>")
+
+
+def test_cancellations_any_attribute_order() -> None:
+    html = (
+        '<span style="color:Gray;" class="w3-validate F1">'
+        '<input checked="checked" type="checkbox" id="ContentPlaceHolder1_cbS2650" />'
+        '<label for="ContentPlaceHolder1_cbS2650">&nbsp;07&nbsp;dec&nbsp;</label></span>'
+        '<span title="x" class="w3-validate F1 Xe-AvbokningsTextStangd">'
+        '<input type="checkbox" id="ContentPlaceHolder1_cbS2653" disabled="disabled" />'
+        '<label for="ContentPlaceHolder1_cbS2653">&nbsp;28&nbsp;dec&nbsp;</label></span>'
+    )
+    days = dict(parsers.parse_cancellations(html, date(2026, 11, 2)))
+    assert days == {
+        date(2026, 12, 7): DayStatus.CANCELLED,
+        date(2026, 12, 28): DayStatus.CLOSED,
+    }
+
+
+def test_cancellations_small_screen_only() -> None:
+    html = (
+        '<span class="w3-validate F1"><input id="ContentPlaceHolder1_cbL2701" '
+        'type="checkbox" /><label for="ContentPlaceHolder1_cbL2701">04 jan</label></span>'
+    )
+    days = parsers.parse_cancellations(html, date(2026, 11, 2))
+    assert days == ((date(2027, 1, 4), DayStatus.NORMAL),)  # after a November start
