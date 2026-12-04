@@ -132,7 +132,7 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
             self._client = self._new_client()
             try:
                 children = await self._client.async_get_children()
-                await self._client.async_logout()
+                await self._client.async_logout("config flow")
             except AuthError:
                 errors["base"] = "invalid_auth"
             except ConnectError:
@@ -210,7 +210,7 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
             client = self._new_client()
             try:
                 children = await client.async_get_children()
-                await client.async_logout()
+                await client.async_logout("reauth")
             except AuthError:
                 errors["base"] = "invalid_auth"
             except ConnectError:

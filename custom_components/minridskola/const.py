@@ -16,10 +16,16 @@ CONF_USERNAME: Final = "username"
 CONF_PASSWORD: Final = "password"
 CONF_DEBUG: Final = "debug"
 
-# Update schedule: once a day, but every 15 min from 1 h before a lesson until it ends.
+# Update schedule: once a day, and around each lesson every KEEPALIVE_MINUTES from
+# LEAD_MINUTES before the start until AFTER_LESSON_MINUTES after the end. The
+# session is kept open in that window (the site ends idle sessions after about
+# 20 minutes) and signed out at the last refresh. Lesson details are read at the
+# first refresh, attendance history at the last.
 IDLE_INTERVAL_HOURS: Final = 24
-ACTIVE_INTERVAL_MINUTES: Final = 15
-ACTIVE_LEAD_MINUTES: Final = 60
+LEAD_MINUTES: Final = 60
+AFTER_LESSON_MINUTES: Final = 30
+KEEPALIVE_MINUTES: Final = 15
+RETRY_MINUTES: Final = 15
 
 DEBUG_DIR: Final = "minridskola_debug"
 DEBUG_BUFFER_SIZE: Final = 20
