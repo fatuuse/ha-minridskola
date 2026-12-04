@@ -41,13 +41,9 @@ def test_next_lesson_includes_ongoing() -> None:
     assert summaries.next_lesson([], NOW) is None
 
 
-def _delay(lessons: list[Lesson]) -> timedelta:
+def _delay(lessons: list[Lesson], now: datetime = NOW) -> timedelta:
     return summaries.next_update_delay(
-        lessons,
-        NOW,
-        idle=timedelta(hours=24),
-        active=timedelta(minutes=15),
-        lead=timedelta(hours=1),
+        lessons, now, idle=timedelta(hours=24), lead=60, after=30, every=15
     )
 
 
@@ -55,12 +51,68 @@ def test_delay_idle_without_lessons() -> None:
     assert _delay([]) == timedelta(hours=24)
 
 
-def test_delay_until_active_window() -> None:
-    assert _delay([_lesson("x", 2)]) == timedelta(hours=1)
+def test_refresh_points_keep_session_alive() -> None:
+    lesson = _lesson("x", 3)  # 15:00-16:00
+    points = summaries.refresh_points([lesson], lead=60, after=30, every=15)
+    offsets = [int((p - lesson.start).total_seconds() // 60) for p, _ in points]
+    assert offsets == [-60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90]
+    labels = [label.split(" ")[0] for _, label in points]
+    assert labels == ["first"] + ["keep-alive"] * 9 + ["last"]
 
 
-def test_delay_active_window() -> None:
-    assert _delay([_lesson("y", 0.5)]) == timedelta(minutes=15)
+def test_next_refresh_label() -> None:
+    lesson = _lesson("x", 3)
+    _, purpose = summaries.next_refresh([lesson], NOW, lead=60, after=30, every=15)
+    assert purpose.startswith("first before lesson")
+    _, purpose = summaries.next_refresh([], NOW)
+    assert purpose == "daily"
+
+
+def test_delay_around_lesson() -> None:
+    lesson = _lesson("x", 3)  # 15:00-16:00
+    assert _delay([lesson]) == timedelta(hours=2)  # 60 min before the start
+    assert _delay([lesson], NOW + timedelta(hours=2)) == timedelta(minutes=15)
+    end_30 = NOW + timedelta(hours=4, minutes=30)
+    assert _delay([lesson], end_30) == timedelta(hours=24)  # window over
+
+
+def test_delay_ignores_cancelled_and_late_timer() -> None:
+    assert _delay([_lesson("c", 3, cancelled=True)]) == timedelta(hours=24)
+    late = NOW + timedelta(hours=2, seconds=30)  # fired 30 s late at -60
+    assert _delay([_lesson("x", 3)], late) == timedelta(minutes=14, seconds=30)
+
+
+def test_delay_capped_by_idle() -> None:
+    assert _delay([_lesson("far", 72)]) == timedelta(hours=24)
+
+
+def test_session_window() -> None:
+    lesson = _lesson("x", 3)  # 15:00-16:00
+    inside = [NOW + timedelta(hours=2), NOW + timedelta(hours=4, minutes=15)]
+    outside = [NOW, NOW + timedelta(hours=4, minutes=30)]  # last point signs out
+    assert all(summaries.in_session_window([lesson], t) for t in inside)
+    assert not any(summaries.in_session_window([lesson], t) for t in outside)
+    cancelled = _lesson("c", 3, cancelled=True)
+    assert not summaries.in_session_window([cancelled], NOW + timedelta(hours=2))
+
+
+def test_details_refresh_only_first_point() -> None:
+    lesson = _lesson("x", 3)
+    assert summaries.is_details_refresh([lesson], NOW + timedelta(hours=2))
+    assert not summaries.is_details_refresh(
+        [lesson], NOW + timedelta(hours=2, minutes=15)
+    )
+
+
+def test_history_only_at_last_point() -> None:
+    lesson = _lesson("x", 3)  # ends NOW + 4 h
+    end_15 = NOW + timedelta(hours=4, minutes=15)
+    end_30 = NOW + timedelta(hours=4, minutes=30)
+    assert not summaries.lesson_ended_since([lesson], NOW, end_15, after=30)
+    assert summaries.lesson_ended_since([lesson], NOW, end_30, after=30)
+    assert not summaries.lesson_ended_since([lesson], end_30, end_30, after=30)
+    cancelled = _lesson("c", 3, cancelled=True)
+    assert not summaries.lesson_ended_since([cancelled], NOW, end_30, after=30)
 
 
 def test_kind_and_message_scoped_to_week() -> None:

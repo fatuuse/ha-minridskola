@@ -176,21 +176,103 @@ def next_lesson(lessons: list[Lesson], now: datetime) -> Lesson | None:
     return items[0] if items else None
 
 
+_SLACK: Final = timedelta(minutes=1)
+
+
+def refresh_points(
+    lessons: list[Lesson], lead: int, after: int, every: int
+) -> list[tuple[datetime, str]]:
+    """Refresh times around each lesson that is not cancelled, with a label.
+
+    Every `every` minutes from `lead` minutes before the start, and exactly
+    `after` minutes after the end (the last one).
+    """
+    points: list[tuple[datetime, str]] = []
+    step = timedelta(minutes=every)
+    for lesson in lessons:
+        if lesson.cancelled:
+            continue
+        last = lesson.end + timedelta(minutes=after)
+        point = lesson.start - timedelta(minutes=lead)
+        label = f"first before lesson {lesson.start:%Y-%m-%d %H:%M}"
+        while point < last - _SLACK:
+            points.append((point, label))
+            point += step
+            label = f"keep-alive for lesson {lesson.start:%Y-%m-%d %H:%M}"
+        points.append((last, f"last after lesson {lesson.start:%Y-%m-%d %H:%M}"))
+    return sorted(points)
+
+
+def next_refresh(
+    lessons: list[Lesson],
+    now: datetime,
+    idle: timedelta = timedelta(hours=24),
+    lead: int = 60,
+    after: int = 30,
+    every: int = 15,
+) -> tuple[timedelta, str]:
+    """Delay until the next refresh and what it is for (at most `idle`)."""
+    # Points within a minute count as passed, so a timer firing a little late
+    # does not schedule the same point again.
+    upcoming_points = [
+        (p, label)
+        for p, label in refresh_points(lessons, lead, after, every)
+        if p > now + _SLACK
+    ]
+    if not upcoming_points or upcoming_points[0][0] - now > idle:
+        return idle, "daily"
+    point, label = upcoming_points[0]
+    return point - now, label
+
+
 def next_update_delay(
     lessons: list[Lesson],
     now: datetime,
     idle: timedelta = timedelta(hours=24),
-    active: timedelta = timedelta(minutes=15),
-    lead: timedelta = timedelta(hours=1),
+    lead: int = 60,
+    after: int = 30,
+    every: int = 15,
 ) -> timedelta:
-    """Delay until the next refresh.
+    """Delay until the next refresh: the next point around a lesson, at most `idle`."""
+    return next_refresh(lessons, now, idle, lead, after, every)[0]
 
-    `active` while now is between (start - lead) and end of a lesson, otherwise
-    `idle`, shortened so the refresh happens when the next active window opens.
+
+def in_session_window(
+    lessons: list[Lesson], now: datetime, lead: int = 60, after: int = 30
+) -> bool:
+    """True from `lead` minutes before a lesson until its last refresh.
+
+    The session is kept open in this window; at the last refresh (`after`
+    minutes after the end) it is False, so the client signs out.
     """
-    for lesson in upcoming(lessons, now):  # sorted by start, not ended
-        opens = lesson.start - lead
-        if opens <= now:
-            return active
-        return max(min(idle, opens - now), timedelta(minutes=1))
-    return idle
+    return any(
+        not lesson.cancelled
+        and lesson.start - timedelta(minutes=lead) - _SLACK
+        <= now
+        < lesson.end + timedelta(minutes=after) - _SLACK
+        for lesson in lessons
+    )
+
+
+def is_details_refresh(
+    lessons: list[Lesson], now: datetime, lead: int = 60, margin: int = 5
+) -> bool:
+    """True at the first refresh before a lesson (`lead` minutes before start)."""
+    return any(
+        not lesson.cancelled
+        and abs(lesson.start - timedelta(minutes=lead) - now)
+        <= timedelta(minutes=margin)
+        for lesson in lessons
+    )
+
+
+def lesson_ended_since(
+    lessons: list[Lesson], since: datetime | None, now: datetime, after: int = 0
+) -> bool:
+    """True if a lesson (not cancelled) ended after `since`, at least `after` min ago."""
+    return any(
+        not lesson.cancelled
+        and lesson.end + timedelta(minutes=after) - _SLACK <= now
+        and (since is None or lesson.end > since)
+        for lesson in lessons
+    )

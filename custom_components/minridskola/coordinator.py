@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from homeassistant.config_entries import ConfigEntry
@@ -16,17 +16,27 @@ from homeassistant.util import dt as dt_util
 
 from .api import MinRidskolaClient
 from .const import (
-    ACTIVE_INTERVAL_MINUTES,
-    ACTIVE_LEAD_MINUTES,
+    AFTER_LESSON_MINUTES,
     CONF_DEBUG,
     CONF_PASSWORD,
     CONF_SCHOOL_ID,
     CONF_USERNAME,
     DOMAIN,
     IDLE_INTERVAL_HOURS,
+    KEEPALIVE_MINUTES,
+    LEAD_MINUTES,
+    RETRY_MINUTES,
 )
 from .errors import AuthError, ConnectError, ParseError
-from .summaries import HistoryEntry, Lesson, expand_weekly, next_update_delay
+from .summaries import (
+    HistoryEntry,
+    Lesson,
+    expand_weekly,
+    in_session_window,
+    is_details_refresh,
+    lesson_ended_since,
+    next_refresh,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -58,11 +68,14 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             debug=entry.options.get(CONF_DEBUG, False),
         )
         self.history: list[HistoryEntry] = []  # newest first
-        self._in_active_window = False
+        # When the history page was last read; it only changes after a lesson.
+        self._history_read_at: datetime | None = None
 
     async def async_force_refresh(self) -> None:
         """Refresh now and read every page again (no cached details)."""
+        _LOGGER.debug("[schedule] Forced refresh (all pages)")
         self.client.clear_cache()
+        self._history_read_at = None
         await self.async_refresh()
 
     @property
@@ -70,18 +83,35 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
         return f"{ISSUE_PARSE_FAILED}_{self.config_entry.entry_id}"
 
     async def _async_update_data(self) -> list[Lesson]:
+        now = dt_util.now()
+        known = self.data or []
+        # Details (period, instructor message, cancellations) are read at the
+        # first refresh before a lesson; history at the last one after it.
+        refresh_details = is_details_refresh(known, now, LEAD_MINUTES)
+        refresh_history = lesson_ended_since(
+            known, self._history_read_at, now, AFTER_LESSON_MINUTES
+        )
+        _LOGGER.debug(
+            "[schedule] Update at %s (details: %s, history: %s, known lessons: %d)",
+            now.strftime("%Y-%m-%d %H:%M:%S"),
+            refresh_details,
+            refresh_history,
+            len(known),
+        )
         try:
+            # Keep the session; signed out below when the lesson window is over.
             weekly = await self.client.async_get_lessons(
-                keep_session=self._in_active_window,
-                fresh_details=self._in_active_window,
+                keep_session=True,
+                refresh_details=refresh_details,
+                refresh_history=refresh_history,
             )
         except AuthError as err:
-            await self._async_end_session()
+            await self.client.async_logout("sign-in refused")
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
             ) from err
         except ParseError as err:
-            await self._async_end_session()
+            await self.client.async_logout("unexpected page")
             # The site changed or showed an unexpected page: the user should
             # create a debug dump and report it.
             ir.async_create_issue(
@@ -95,47 +125,53 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             )
             raise self._failed(err) from err
         except ConnectError as err:
-            await self._async_end_session()
+            await self.client.async_logout("connection error")
             raise self._failed(err) from err
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
+        if refresh_history or self._history_read_at is None:
+            self._history_read_at = now
         self.history = sorted(
             (h for w in weekly for h in w.history),
             key=lambda h: (h.year, h.week),
             reverse=True,
         )
-        now = dt_util.now()
         lessons = expand_weekly(weekly, now, EXPAND_WEEKS)
-        _LOGGER.debug(
-            "Fetched %s weekly lessons, expanded to %s", len(weekly), len(lessons)
+        keep_session = in_session_window(
+            lessons, now, LEAD_MINUTES, AFTER_LESSON_MINUTES
         )
-        delay = next_update_delay(
+        if keep_session:
+            _LOGGER.debug("[session] Kept open (inside lesson window)")
+        else:
+            await self.client.async_logout("outside lesson window")
+        delay, purpose = next_refresh(
             lessons,
-            now,
+            dt_util.now(),
             idle=timedelta(hours=IDLE_INTERVAL_HOURS),
-            active=timedelta(minutes=ACTIVE_INTERVAL_MINUTES),
-            lead=timedelta(minutes=ACTIVE_LEAD_MINUTES),
+            lead=LEAD_MINUTES,
+            after=AFTER_LESSON_MINUTES,
+            every=KEEPALIVE_MINUTES,
         )
-        was_active = self._in_active_window
-        self._in_active_window = delay <= timedelta(minutes=ACTIVE_INTERVAL_MINUTES)
-        if was_active and not self._in_active_window:
-            # The kept session is not needed until the next lesson: sign out now
-            # instead of leaving it to expire on the server.
-            await self._async_end_session()
         self.update_interval = delay
         _LOGGER.debug(
-            "Next update in %s (session kept: %s)", delay, self._in_active_window
+            "[schedule] Fetched %s weekly lessons, expanded to %s. "
+            "Next update in %s at %s (%s)",
+            len(weekly),
+            len(lessons),
+            delay,
+            (dt_util.now() + delay).strftime("%Y-%m-%d %H:%M"),
+            purpose,
         )
         return lessons
-
-    async def _async_end_session(self) -> None:
-        """Sign out (best effort) and stop keeping the session open."""
-        self._in_active_window = False
-        await self.client.async_logout()
 
     def _failed(self, err: Exception) -> UpdateFailed:
         # Retry sooner than the daily idle interval. Never return [] on failure:
         # empty data would drop entities.
-        self.update_interval = timedelta(minutes=ACTIVE_INTERVAL_MINUTES)
+        self.update_interval = timedelta(minutes=RETRY_MINUTES)
+        _LOGGER.debug(
+            "[schedule] Update failed (%s), retry in %s min",
+            type(err).__name__,
+            RETRY_MINUTES,
+        )
         return UpdateFailed(
             translation_domain=DOMAIN,
             translation_key="update_failed",

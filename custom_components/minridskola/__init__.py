@@ -29,5 +29,8 @@ async def _async_update_listener(
 async def async_unload_entry(
     hass: HomeAssistant, entry: MinRidskolaConfigEntry
 ) -> bool:
-    """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry and sign out (a session may be kept open)."""
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.client.async_logout("integration unloaded")
+    return unloaded

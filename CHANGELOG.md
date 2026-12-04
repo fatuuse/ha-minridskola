@@ -1,3 +1,12 @@
+## 0.2.6
+- Home Assistant-tester (tests/test_init.py) med pytest-homeassistant-custom-component: setup och urladdning, sensorernas och kalenderns värden, att sessionen hålls öppen kring lektionen och loggas ut efteråt, reauth vid nekad inloggning, nytt försök vid anslutningsfel, reparationsärende vid läsfel och att diagnostiken är maskerad. Körs i tests.yml och validate.yml.
+- Debug-loggen har taggar för att hitta händelser: [session] (in-/utloggning med orsak, sparad session), [schedule] (varför en uppdatering körs, nästa tidpunkt och syfte: daily, first before lesson, keep-alive, last after lesson), [cache] (detaljer och historik från cache), [fetch] och [parse] (vad som lästes och resultat, t.ex. stängda och teoridagar). Inga personuppgifter loggas.
+- Nytt uppdateringsschema: en gång per dygn, och var 15:e minut från 60 min före lektionen till 30 min efter slut. Sessionen hålls öppen i det fönstret (sajten stänger inaktiva sessioner efter cirka 20 min) och loggas ut vid sista uppdateringen, vid fel och när integrationen laddas ur. Detaljer och avbokningar läses vid första uppdateringen, historiken vid den sista.
+- Avbokningssidan: datumen hittas nu oavsett ordning på attributen i sidan (sajten svarade Home Assistant med en sida som den gamla tolkningen inte hittade några datum i). Faller tillbaka på listan för liten skärm. Ett första datum i en tidigare månad än periodstarten räknas till nästa år. Debug-loggen visar mer när inga datum hittas.
+- Tester: API-testerna är async och körs av pytest-asyncio i CI. Tidigare stängde asyncio.run eventloopen, vilket fick Home Assistants testfixturer att fela.
+- Tester: repots rot läggs på sökvägen (pytest pythonpath) och custom_components/__init__.py finns, så config flow-testerna kan importera integrationen i CI.
+- mypy: sensorattribut sätts till en tom dict i stället för None när det saknas data (Home Assistants typ för extra_state_attributes).
+
 ## 0.2.5
 - Sessionen loggas ut när det aktiva fönstret kring en lektion tar slut och vid fel, i stället för att lämnas öppen tills servern stänger den. Om en sparad session ändå har gått ut och sajten visar inloggningssidan loggar klienten in igen en gång i stället för att ge ett läsfel.
 - Mindre belastning: en vanlig uppdatering läser bara lektionssidan. Lektionsdetaljer och avbokningar återanvänds i 6 h (30 min nära en lektion) och närvarohistorik i 6 h, även mellan inloggningar. Knappen Uppdatera och debug-dumpen läser om allt.

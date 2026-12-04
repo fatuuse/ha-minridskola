@@ -7,11 +7,14 @@ wrong page never looks like "no data".
 from __future__ import annotations
 
 import html as htmllib
+import logging
 import re
 from datetime import date, time
 
 from .errors import ParseError
 from .summaries import DayStatus, HistoryEntry, LessonDetail, School, WeeklyLesson
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def parse_schools(html: str) -> list[School]:
@@ -253,10 +256,12 @@ _MONTHS = {
         start=1,
     )
 }
-_CANCEL_ITEM_RE = re.compile(
-    r'<span class="([^"]*)"[^>]*>\s*<input id="ContentPlaceHolder1_cbS\d+"([^>]*)/>'
-    r"\s*<label[^>]*>(.*?)</label>",
-    re.DOTALL,
+# One date = <span ...><input id="ContentPlaceHolder1_cbS2650" .../><label for=...>.
+# Matched by the label's "for" id so attribute order does not matter. cbS is the
+# large-screen list, cbL the small-screen one (used only if cbS is missing).
+_CANCEL_LABEL_FOR_RE = re.compile(
+    r'<label\b[^>]*\bfor="(ContentPlaceHolder1_cb([SL])\d+)"[^>]*>(.*?)</label>',
+    re.DOTALL | re.IGNORECASE,
 )
 _CANCEL_LABEL_RE = re.compile(r"(\d{1,2})\s+([a-zåäö]{3})", re.IGNORECASE)
 
@@ -270,17 +275,32 @@ def parse_cancellations(html: str, ref: date) -> tuple[tuple[date, DayStatus], .
     The ticked-checkbox form of a cancelled date has not been seen on a real
     page yet.
     """
-    start = html.find('id="ContentPlaceHolder1_Panel1"')
-    if start < 0:
-        raise ParseError("'Avbokningar' panel not found on cancellations page")
-    end = html.find('id="ContentPlaceHolder1_Panel2"', start)
-    panel = html[start : end if end > 0 else len(html)]
-    items = _CANCEL_ITEM_RE.findall(panel)
+    labels = _CANCEL_LABEL_FOR_RE.findall(html)
+    wanted = "S" if any(kind.upper() == "S" for _, kind, _ in labels) else "L"
+    items: list[tuple[str, str, str]] = []
+    for input_id, kind, label in labels:
+        if kind.upper() != wanted:
+            continue
+        pos = html.find(f'id="{input_id}"')
+        tag_start = html.rfind("<input", 0, pos)
+        tag_end = html.find(">", pos)
+        span_start = html.rfind("<span", 0, tag_start)
+        span_end = html.find(">", span_start)
+        if min(pos, tag_start, tag_end, span_start, span_end) < 0:
+            continue
+        items.append((html[span_start:span_end], html[tag_start:tag_end], label))
     if not items:
+        _LOGGER.debug(
+            "No cancellation dates found; panel present: %s, labels: %d",
+            'id="ContentPlaceHolder1_Panel1"' in html,
+            len(labels),
+        )
         raise ParseError("No dates found on cancellations page")
     result: list[tuple[date, DayStatus]] = []
     year = ref.year
-    prev_month = 0
+    # Start from the reference month, so a first date in an earlier month (e.g.
+    # January for a period that started in November) belongs to the next year.
+    prev_month = ref.month
     for css, input_attrs, label in items:
         text = htmllib.unescape(label).replace("\xa0", " ")
         m = _CANCEL_LABEL_RE.search(text)
@@ -294,7 +314,7 @@ def parse_cancellations(html: str, ref: date) -> tuple[tuple[date, DayStatus], .
         low = text.lower()
         if "stängd" in low or "AvbokningsTextStangd" in css or "color:Red" in css:
             status = DayStatus.CLOSED
-        elif "checked" in input_attrs:
+        elif "checked" in input_attrs.lower():
             status = DayStatus.CANCELLED
         elif "teori" in low or "(t)" in low or "AvbokningsTextTeori" in css:
             status = DayStatus.THEORY

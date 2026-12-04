@@ -40,7 +40,7 @@ class RefreshButton(MinRidskolaEntity, ButtonEntity):
         return self._attr_available
 
     async def async_press(self) -> None:
-        _LOGGER.debug("Manual refresh requested")
+        _LOGGER.debug("[schedule] Refresh button pressed")
         await self.coordinator.async_force_refresh()
         if not self.coordinator.last_update_success:
             raise HomeAssistantError(
