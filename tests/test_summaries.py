@@ -126,4 +126,36 @@ def test_kind_and_message_scoped_to_week() -> None:
     assert by_key[("a", "2026-11-30")].note is not None
     assert by_key[("a", "2026-12-07")].kind is None
     assert by_key[("a", "2026-12-07")].note is None
-    assert by_key[("b", "2026-12-07")].note == "Ta med hjälm"
+    # A message without week numbers belongs to the next lesson only.
+    assert by_key[("b", "2026-11-30")].note == "Ta med hjälm"
+    assert by_key[("b", "2026-12-07")].note is None
+
+
+def test_message_after_lesson_moves_to_next_and_named_week() -> None:
+    message = "Idag har vi hoppning.\n\nNästa vecka v.52 är det julavslutning :)"
+    assert summaries.message_weeks(message) == {52}
+    w = WeeklyLesson("a", 0, time(17, 15), time(18, 15), message=message)
+    evening = datetime(2026, 12, 14, 18, 30, tzinfo=UTC)  # week 51, lesson ended
+    res = {r.start.date().isoformat(): r for r in summaries.expand_weekly([w], evening)}
+    assert res["2026-12-14"].note is None  # ended
+    assert res["2026-12-21"].note == message  # next lesson, and week 52
+    assert res["2026-12-28"].note is None
+    assert summaries.message_weeks("Kunskapsvecka v 49, vecka 50 och v51") == {
+        49,
+        50,
+        51,
+    }
+
+
+def test_missing_history_weeks() -> None:
+    ended = _lesson("x", -3)  # ended 2 h ago, ISO week of NOW
+    iso = NOW.isocalendar()
+    week = (iso.year, iso.week)
+    assert summaries.missing_history_weeks([ended], [], NOW) == {week}
+    present = [summaries.HistoryEntry(iso.year, iso.week, horse="Testhäst")]
+    assert summaries.missing_history_weeks([ended], present, NOW) == set()
+    old = _lesson("old", -24 * 9)
+    assert summaries.missing_history_weeks([old], [], NOW) == set()  # too old
+    future = _lesson("f", 3)
+    cancelled = _lesson("c", -3, cancelled=True)
+    assert summaries.missing_history_weeks([future, cancelled], [], NOW) == set()

@@ -33,6 +33,7 @@ from .summaries import (
     expand_weekly,
     is_details_refresh,
     lesson_ended_since,
+    missing_history_weeks,
     next_refresh,
 )
 
@@ -68,6 +69,8 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
         self.history: list[HistoryEntry] = []  # newest first
         # When the history page was last read; it only changes after a lesson.
         self._history_read_at: datetime | None = None
+        # Weeks of ended lessons not yet in the history (read again until found).
+        self._history_missing: set[tuple[int, int]] = set()
 
     async def async_force_refresh(self) -> None:
         """Refresh now and read every page again (no cached details)."""
@@ -88,13 +91,15 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
         refresh_details = is_details_refresh(known, now, LEAD_MINUTES)
         refresh_history = lesson_ended_since(
             known, self._history_read_at, now, AFTER_LESSON_MINUTES
-        )
+        ) or bool(self._history_missing)
         _LOGGER.debug(
-            "[schedule] Update at %s (details: %s, history: %s, known lessons: %d)",
+            "[schedule] Update at %s (details: %s, history: %s, known lessons: %d, "
+            "weeks missing in history: %s)",
             now.strftime("%Y-%m-%d %H:%M:%S"),
             refresh_details,
             refresh_history,
             len(known),
+            sorted(self._history_missing) or "none",
         )
         try:
             # Refreshes are far apart, so the client signs out after each one.
@@ -130,6 +135,15 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             reverse=True,
         )
         lessons = expand_weekly(weekly, now, EXPAND_WEEKS)
+        # Recently ended lessons whose week the site has not registered yet.
+        self._history_missing = missing_history_weeks(
+            [*known, *lessons], self.history, now
+        )
+        if self._history_missing:
+            _LOGGER.debug(
+                "[schedule] Weeks not yet in history, read again next time: %s",
+                sorted(self._history_missing),
+            )
         delay, purpose = next_refresh(
             lessons,
             dt_util.now(),

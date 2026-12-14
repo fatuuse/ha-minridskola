@@ -100,15 +100,13 @@ def with_detail(lesson: WeeklyLesson, detail: LessonDetail) -> WeeklyLesson:
     )
 
 
-_WEEK_REF_RE = re.compile(r"\b(?:v|vecka)\s*(\d{1,2})\b", re.IGNORECASE)
+# "v 49", "v.52", "v52", "vecka 49"
+_WEEK_REF_RE = re.compile(r"\b(?:v|vecka)\.?\s*(\d{1,2})\b", re.IGNORECASE)
 
 
-def _message_applies(message: str | None, week: int) -> bool:
-    """A message that names week numbers only applies to those weeks."""
-    if not message:
-        return False
-    weeks = {int(m) for m in _WEEK_REF_RE.findall(message)}
-    return not weeks or week in weeks
+def message_weeks(message: str | None) -> set[int]:
+    """Week numbers named in an instructor message."""
+    return {int(m) for m in _WEEK_REF_RE.findall(message or "")}
 
 
 def expand_weekly(
@@ -121,6 +119,9 @@ def expand_weekly(
     """
     today = now.date()
     result: list[Lesson] = []
+    # The site shows one current message per lesson. It belongs to the next
+    # lesson that has not ended, and to lessons in weeks the message names.
+    message_given: set[str] = set()
     for offset in range(weeks * 7):
         day = today + timedelta(days=offset)
         for w in weekly:
@@ -143,17 +144,26 @@ def expand_weekly(
             else:
                 kind = None
             week = day.isocalendar().week
+            end = datetime.combine(day, w.end_time, tzinfo=now.tzinfo)
+            note = None
+            if w.message and (
+                week in message_weeks(w.message)
+                or (end > now and w.lesson_id not in message_given)
+            ):
+                note = w.message
+            if w.message and end > now:
+                message_given.add(w.lesson_id)
             result.append(
                 Lesson(
                     lesson_id=f"{w.lesson_id}_{day.isoformat()}",
                     start=datetime.combine(day, w.start_time, tzinfo=now.tzinfo),
-                    end=datetime.combine(day, w.end_time, tzinfo=now.tzinfo),
+                    end=end,
                     kind=kind,
                     instructor=w.instructor,
                     horse=w.horse,
                     location=w.place,
                     cancelled=status is DayStatus.CANCELLED,
-                    note=w.message if _message_applies(w.message, week) else None,
+                    note=note,
                 )
             )
     return sorted(result, key=lambda l: l.start)
@@ -257,3 +267,25 @@ def lesson_ended_since(
         and (since is None or lesson.end > since)
         for lesson in lessons
     )
+
+
+def missing_history_weeks(
+    lessons: list[Lesson],
+    history: list[HistoryEntry],
+    now: datetime,
+    max_age: timedelta = timedelta(days=7),
+) -> set[tuple[int, int]]:
+    """ISO weeks of recently ended lessons that are not in the history yet.
+
+    The site may register attendance some time after a lesson, so the history
+    is read again until the week shows up or `max_age` has passed.
+    """
+    present = {(h.year, h.week) for h in history}
+    missing: set[tuple[int, int]] = set()
+    for lesson in lessons:
+        if lesson.cancelled or lesson.end > now or now - lesson.end > max_age:
+            continue
+        iso = lesson.start.isocalendar()
+        if (iso.year, iso.week) not in present:
+            missing.add((iso.year, iso.week))
+    return missing
