@@ -8,6 +8,7 @@ test = [
     "ruff",
     "mypy",
     "pytest",
+    "pytest-cov",
     "pytest-homeassistant-custom-component",
 ]
 

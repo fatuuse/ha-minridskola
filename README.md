@@ -10,7 +10,7 @@ Svenska: [README.sv.md](README.sv.md)
 - Sensors: `Next lesson`, `Upcoming lessons`, `Last horse` (from attendance history)
 
 ## Update schedule
-Once a day, and around each lesson every 15 minutes from 60 minutes before the start until 30 minutes after the end. In that window the session is kept open, so each refresh only reads the lessons page; it signs out at the last refresh. Lesson details and cancellations are read at the first refresh, attendance history at the last. The Refresh button reads everything at once.
+Every 2 days, plus 60 minutes before each lesson (lesson details and cancellations are read) and 30 minutes after it ends (attendance history is read). A routine refresh that would fall on a lesson day is skipped. Each refresh signs in and out. The Refresh button reads everything at once.
 
 ## Setup
 Settings > Devices & services > Add integration > Min Ridskola: choose school, enter username and password, choose child.
