@@ -5,14 +5,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Nightly, to catch breaking changes in new Home Assistant versions.
+  schedule:
+    - cron: "0 3 * * *"
 
 jobs:
   pytest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
 
@@ -20,4 +23,4 @@ jobs:
         run: uv sync --group test
 
       - name: Run pytest
-        run: uv run pytest
+        run: uv run pytest --cov=custom_components --cov-report=term-missing
