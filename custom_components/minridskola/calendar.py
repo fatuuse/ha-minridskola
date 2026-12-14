@@ -5,9 +5,12 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Final
 
-from homeassistant.components.calendar import CalendarEntity, CalendarEvent
+from homeassistant.components.calendar import (
+    CalendarEntity,
+    CalendarEntityDescription,
+    CalendarEvent,
+)
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
@@ -19,7 +22,8 @@ from .summaries import THEORY_KIND, Lesson, next_lesson
 
 PARALLEL_UPDATES = 0
 
-LESSONS = EntityDescription(key="lessons", translation_key="lessons")
+# The calendar platform reads calendar-specific fields (e.g. initial_color).
+LESSONS = CalendarEntityDescription(key="lessons", translation_key="lessons")
 
 # Event titles live in translations under selector.event_title.options.<key>.
 TITLE_PREFIX: Final = f"component.{DOMAIN}.selector.event_title.options."
