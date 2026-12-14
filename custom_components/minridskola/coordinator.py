@@ -23,7 +23,6 @@ from .const import (
     CONF_USERNAME,
     DOMAIN,
     IDLE_INTERVAL_HOURS,
-    KEEPALIVE_MINUTES,
     LEAD_MINUTES,
     RETRY_MINUTES,
 )
@@ -32,7 +31,6 @@ from .summaries import (
     HistoryEntry,
     Lesson,
     expand_weekly,
-    in_session_window,
     is_details_refresh,
     lesson_ended_since,
     next_refresh,
@@ -99,19 +97,16 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             len(known),
         )
         try:
-            # Keep the session; signed out below when the lesson window is over.
+            # Refreshes are far apart, so the client signs out after each one.
             weekly = await self.client.async_get_lessons(
-                keep_session=True,
                 refresh_details=refresh_details,
                 refresh_history=refresh_history,
             )
         except AuthError as err:
-            await self.client.async_logout("sign-in refused")
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
             ) from err
         except ParseError as err:
-            await self.client.async_logout("unexpected page")
             # The site changed or showed an unexpected page: the user should
             # create a debug dump and report it.
             ir.async_create_issue(
@@ -125,7 +120,6 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             )
             raise self._failed(err) from err
         except ConnectError as err:
-            await self.client.async_logout("connection error")
             raise self._failed(err) from err
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
         if refresh_history or self._history_read_at is None:
@@ -136,20 +130,12 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             reverse=True,
         )
         lessons = expand_weekly(weekly, now, EXPAND_WEEKS)
-        keep_session = in_session_window(
-            lessons, now, LEAD_MINUTES, AFTER_LESSON_MINUTES
-        )
-        if keep_session:
-            _LOGGER.debug("[session] Kept open (inside lesson window)")
-        else:
-            await self.client.async_logout("outside lesson window")
         delay, purpose = next_refresh(
             lessons,
             dt_util.now(),
             idle=timedelta(hours=IDLE_INTERVAL_HOURS),
             lead=LEAD_MINUTES,
             after=AFTER_LESSON_MINUTES,
-            every=KEEPALIVE_MINUTES,
         )
         self.update_interval = delay
         _LOGGER.debug(

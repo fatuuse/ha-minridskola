@@ -180,78 +180,59 @@ _SLACK: Final = timedelta(minutes=1)
 
 
 def refresh_points(
-    lessons: list[Lesson], lead: int, after: int, every: int
+    lessons: list[Lesson], lead: int, after: int
 ) -> list[tuple[datetime, str]]:
     """Refresh times around each lesson that is not cancelled, with a label.
 
-    Every `every` minutes from `lead` minutes before the start, and exactly
-    `after` minutes after the end (the last one).
+    One `lead` minutes before the start and one `after` minutes after the end.
     """
     points: list[tuple[datetime, str]] = []
-    step = timedelta(minutes=every)
     for lesson in lessons:
         if lesson.cancelled:
             continue
-        last = lesson.end + timedelta(minutes=after)
-        point = lesson.start - timedelta(minutes=lead)
-        label = f"first before lesson {lesson.start:%Y-%m-%d %H:%M}"
-        while point < last - _SLACK:
-            points.append((point, label))
-            point += step
-            label = f"keep-alive for lesson {lesson.start:%Y-%m-%d %H:%M}"
-        points.append((last, f"last after lesson {lesson.start:%Y-%m-%d %H:%M}"))
+        when = f"{lesson.start:%Y-%m-%d %H:%M}"
+        points.append((lesson.start - timedelta(minutes=lead), f"before lesson {when}"))
+        points.append((lesson.end + timedelta(minutes=after), f"after lesson {when}"))
     return sorted(points)
 
 
 def next_refresh(
     lessons: list[Lesson],
     now: datetime,
-    idle: timedelta = timedelta(hours=24),
+    idle: timedelta = timedelta(hours=48),
     lead: int = 60,
     after: int = 30,
-    every: int = 15,
 ) -> tuple[timedelta, str]:
-    """Delay until the next refresh and what it is for (at most `idle`)."""
+    """Delay until the next refresh and what it is for.
+
+    The routine refresh comes after `idle`, or earlier for a point around a
+    lesson. A routine refresh that would fall on the same day as the next lesson
+    point is skipped: that point refreshes anyway.
+    """
     # Points within a minute count as passed, so a timer firing a little late
     # does not schedule the same point again.
     upcoming_points = [
         (p, label)
-        for p, label in refresh_points(lessons, lead, after, every)
+        for p, label in refresh_points(lessons, lead, after)
         if p > now + _SLACK
     ]
-    if not upcoming_points or upcoming_points[0][0] - now > idle:
-        return idle, "daily"
-    point, label = upcoming_points[0]
-    return point - now, label
+    routine = now + idle
+    if upcoming_points:
+        point, label = upcoming_points[0]
+        if point <= routine or point.date() == routine.date():
+            return point - now, label
+    return idle, "routine"
 
 
 def next_update_delay(
     lessons: list[Lesson],
     now: datetime,
-    idle: timedelta = timedelta(hours=24),
+    idle: timedelta = timedelta(hours=48),
     lead: int = 60,
     after: int = 30,
-    every: int = 15,
 ) -> timedelta:
-    """Delay until the next refresh: the next point around a lesson, at most `idle`."""
-    return next_refresh(lessons, now, idle, lead, after, every)[0]
-
-
-def in_session_window(
-    lessons: list[Lesson], now: datetime, lead: int = 60, after: int = 30
-) -> bool:
-    """True from `lead` minutes before a lesson until its last refresh.
-
-    The session is kept open in this window; at the last refresh (`after`
-    minutes after the end) it is False, so the client signs out.
-    """
-    return any(
-        not lesson.cancelled
-        and lesson.start - timedelta(minutes=lead) - _SLACK
-        <= now
-        < lesson.end + timedelta(minutes=after) - _SLACK
-        for lesson in lessons
-    )
+    """Delay until the next refresh (see next_refresh)."""
+    return next_refresh(lessons, now, idle, lead, after)[0]
 
 
 def is_details_refresh(
