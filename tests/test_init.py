@@ -157,49 +157,41 @@ async def test_setup_entities_and_unload(
 
     assert hass.states.get(_entity_id(hass, "button", "refresh")) is not None
 
-    # Outside the lesson window the session is not kept open.
-    mock_client.async_logout.assert_awaited()
-
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.NOT_LOADED
 
 
-async def test_session_kept_around_lesson(
+async def test_refreshes_around_lesson(
     hass: HomeAssistant,
     entry: MockConfigEntry,
     mock_client: MagicMock,
     freezer: FrozenDateTimeFactory,
 ) -> None:
     await _setup(hass, entry)
+    assert mock_client.async_get_lessons.await_count == 1  # at noon
 
-    # 60 minutes before the lesson: details are read, session kept open.
-    mock_client.async_logout.reset_mock()
+    # Nothing between the setup and 60 minutes before the lesson.
+    await _fire_at(hass, freezer, 15, 0)
+    assert mock_client.async_get_lessons.await_count == 1
+
+    # 60 minutes before the lesson: details are read.
     await _fire_at(hass, freezer, 16, 15)
     kwargs = mock_client.async_get_lessons.await_args.kwargs
     assert kwargs["refresh_details"] is True
     assert kwargs["refresh_history"] is False
-    mock_client.async_logout.assert_not_awaited()
+    assert mock_client.async_get_lessons.await_count == 2
 
-    # Keep-alive 15 minutes later: nothing extra read, still signed in.
-    await _fire_at(hass, freezer, 16, 30)
+    # No refreshes during the lesson.
+    await _fire_at(hass, freezer, 17, 45)
+    assert mock_client.async_get_lessons.await_count == 2
+
+    # 30 minutes after the end: history is read.
+    await _fire_at(hass, freezer, 18, 45)
     kwargs = mock_client.async_get_lessons.await_args.kwargs
     assert kwargs["refresh_details"] is False
-    mock_client.async_logout.assert_not_awaited()
-
-    # Keep-alive refreshes until 18:30, then 30 minutes after the end (18:45)
-    # history is read and the session ends.
-    for hour, minute in ((16, 45), (17, 0), (17, 15), (17, 30), (17, 45), (18, 0)):
-        await _fire_at(hass, freezer, hour, minute)
-    await _fire_at(hass, freezer, 18, 15)
-    await _fire_at(hass, freezer, 18, 30)
-    assert mock_client.async_get_lessons.await_args.kwargs["refresh_history"] is False
-    mock_client.async_logout.assert_not_awaited()
-    await _fire_at(hass, freezer, 18, 45)
-    assert mock_client.async_get_lessons.await_args.kwargs["refresh_history"] is True
-    mock_client.async_logout.assert_awaited()
-    # 11 refreshes in the window plus the first one at noon.
-    assert mock_client.async_get_lessons.await_count == 12
+    assert kwargs["refresh_history"] is True
+    assert mock_client.async_get_lessons.await_count == 3
 
 
 async def test_auth_error_starts_reauth(
