@@ -1,7 +1,7 @@
 [project]
 name = "minridskola"
 version = "0.0.0"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 
 [dependency-groups]
 test = [
@@ -9,14 +9,15 @@ test = [
     "mypy",
     "pytest",
     "pytest-cov",
-    "pytest-homeassistant-custom-component",
+    # Lower bound stops the resolver from falling back to ancient versions.
+    "pytest-homeassistant-custom-component>=0.13.300",
 ]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py314"
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
