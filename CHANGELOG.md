@@ -1,3 +1,14 @@
+## 0.3.1
+- Färre anrop: rutinuppdatering varannan dag (tidigare varje dygn) och bara två uppdateringar per lektion, 60 min före (detaljer) och 30 min efter (historik), i stället för var 15:e minut. En rutinuppdatering som skulle hamna på en lektionsdag hoppas över. Sessionen hålls inte längre öppen. Cirka 25-30 anrop i veckan med en lektion, tidigare cirka 54.
+
+## 0.3.0
+- CI: testerna körs bara i tests.yml (med täckningsrapport och nattlig körning mot senaste Home Assistant). validate.yml kör bara hassfest och HACS; lint och typkontroll ligger i quality.yml.
+- Ny workflow delete-tag.yml: när en release tas bort på GitHub tas även dess tagg bort.
+- Workflows: samma actionversioner överallt (actions/checkout@v6, actions/setup-python@v6, astral-sh/setup-uv@v7).
+- CodeQL-workflow (codeql.yml) som skannar Python-koden och workflowfilerna vid push och pull request mot main.
+- Debug-loggen visar integrationens version vid start: `[setup] Min Ridskola <version> starting (entry <id>)`.
+- info.md borttagen. HACS visar README.md (render_readme i hacs.json).
+
 ## 0.2.6
 - Home Assistant-tester (tests/test_init.py) med pytest-homeassistant-custom-component: setup och urladdning, sensorernas och kalenderns värden, att sessionen hålls öppen kring lektionen och loggas ut efteråt, reauth vid nekad inloggning, nytt försök vid anslutningsfel, reparationsärende vid läsfel och att diagnostiken är maskerad. Körs i tests.yml och validate.yml.
 - Debug-loggen har taggar för att hitta händelser: [session] (in-/utloggning med orsak, sparad session), [schedule] (varför en uppdatering körs, nästa tidpunkt och syfte: daily, first before lesson, keep-alive, last after lesson), [cache] (detaljer och historik från cache), [fetch] och [parse] (vad som lästes och resultat, t.ex. stängda och teoridagar). Inga personuppgifter loggas.
