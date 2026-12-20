@@ -10,6 +10,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
 from .coordinator import MinRidskolaConfigEntry, MinRidskolaCoordinator
+from .entity import async_register_parent_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MinRidskolaConfigEntry) 
         integration.version,
         entry.entry_id,
     )
+    async_register_parent_device(hass, entry)
     coordinator = MinRidskolaCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

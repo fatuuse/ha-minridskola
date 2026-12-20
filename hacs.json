@@ -3,5 +3,7 @@
   "render_readme": true,
   "zip_release": true,
   "filename": "minridskola.zip",
-  "homeassistant": "2026.9.0"
+  "homeassistant": "2026.9.0",
+  "country": "SE",
+  "hide_default_branch": true
 }

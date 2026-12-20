@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "minridskola"
+# Parent device for each riding school; first part of the default entity IDs.
+PARENT_DEVICE_NAME: Final = "Min Ridskola"
 
 BASE_URL: Final = "https://ww2.minridskola.se"
 

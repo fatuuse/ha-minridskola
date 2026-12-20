@@ -17,6 +17,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import (
@@ -156,6 +157,15 @@ async def test_setup_entities_and_unload(
     assert calendar.attributes["message"] == "Riding lesson"  # translated title
 
     assert hass.states.get(_entity_id(hass, "button", "refresh")) is not None
+
+    # The child's device sits under a parent device named after the integration.
+    devices = dr.async_get(hass)
+    child = devices.async_get_device(identifiers={(DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}")})
+    parent = devices.async_get_device(identifiers={(DOMAIN, f"school_{SCHOOL_ID}")})
+    assert child is not None
+    assert parent is not None
+    assert parent.name == "Min Ridskola"
+    assert child.via_device_id == parent.id
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

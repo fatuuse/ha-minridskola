@@ -17,6 +17,9 @@ Inställningar > Enheter och tjänster > Lägg till integration > Min Ridskola: 
 
 Om skollistan inte kan läsas anger du skolan manuellt. Skolan identifieras då med ett **ID-nummer** (format `NNNN-NNNN-NNNN`) och inte med namn. Fråga din ridskola efter numret.
 
+## Entitets-id
+Entitets-id följer Home Assistants eget format (Inställningar > System > Format för entitets-id). Varje barns enhet ligger under en överordnad enhet som heter "Min Ridskola", så med standardformatet får nya entiteter id som `sensor.min_ridskola_<barn>_nasta_lektion`. Befintliga entiteter behåller sina id.
+
 ## Felsökning
 Lägg till i `configuration.yaml`:
 
