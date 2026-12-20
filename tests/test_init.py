@@ -159,22 +159,22 @@ async def test_setup_entities_and_unload(
     assert hass.states.get(_entity_id(hass, "button", "refresh")) is not None
 
     # The rider is a child device of a parent device named after the integration.
+    # Child devices belong to their parent, not to the config entry, so they are
+    # found through the entity.
     devices = dr.async_get(hass)
-    child_id = dr.async_get_device_id_by_identifier(
-        hass, (DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}_rider"), config_entry_id=entry.entry_id
-    )
+    entity = er.async_get(hass).async_get(_entity_id(hass, "sensor", "next_lesson"))
+    assert entity is not None
+    assert entity.device_id is not None
+    child = devices.async_get(entity.device_id)
+    assert child is not None
     parent_id = dr.async_get_device_id_by_identifier(
         hass, (DOMAIN, f"school_{SCHOOL_ID}"), config_entry_id=entry.entry_id
     )
-    child = devices.async_get(child_id)
     parent = devices.async_get(parent_id)
-    assert child is not None
     assert parent is not None
     assert parent.name == "Min Ridskola"
     assert child.parent_device_id == parent.id
-    entity = er.async_get(hass).async_get(_entity_id(hass, "sensor", "next_lesson"))
-    assert entity is not None
-    assert entity.device_id == child.id
+    assert child.name == "Test Child A"
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
