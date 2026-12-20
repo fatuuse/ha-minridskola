@@ -158,14 +158,23 @@ async def test_setup_entities_and_unload(
 
     assert hass.states.get(_entity_id(hass, "button", "refresh")) is not None
 
-    # The child's device sits under a parent device named after the integration.
+    # The rider is a child device of a parent device named after the integration.
     devices = dr.async_get(hass)
-    child = devices.async_get_device(identifiers={(DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}")})
-    parent = devices.async_get_device(identifiers={(DOMAIN, f"school_{SCHOOL_ID}")})
+    child_id = dr.async_get_device_id_by_identifier(
+        hass, (DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}_rider"), config_entry_id=entry.entry_id
+    )
+    parent_id = dr.async_get_device_id_by_identifier(
+        hass, (DOMAIN, f"school_{SCHOOL_ID}"), config_entry_id=entry.entry_id
+    )
+    child = devices.async_get(child_id)
+    parent = devices.async_get(parent_id)
     assert child is not None
     assert parent is not None
     assert parent.name == "Min Ridskola"
-    assert child.via_device_id == parent.id
+    assert child.parent_device_id == parent.id
+    entity = er.async_get(hass).async_get(_entity_id(hass, "sensor", "next_lesson"))
+    assert entity is not None
+    assert entity.device_id == child.id
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -202,6 +211,31 @@ async def test_refreshes_around_lesson(
     assert kwargs["refresh_details"] is False
     assert kwargs["refresh_history"] is True
     assert mock_client.async_get_lessons.await_count == 3
+
+
+async def test_old_device_replaced_entity_ids_kept(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    # Before 0.3.4 the rider was a regular device with the entities on it.
+    old_device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}")},
+        name="Test Child A",
+    )
+    old_entity = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{SCHOOL_ID}_{CHILD_ID}_next_lesson",
+        config_entry=entry,
+        device_id=old_device.id,
+    )
+    await _setup(hass, entry)
+
+    entity = er.async_get(hass).async_get(old_entity.entity_id)
+    assert entity is not None  # same entity ID as before
+    assert entity.device_id != old_device.id
+    assert dr.async_get(hass).async_get(old_device.id) is None  # old device removed
+    assert hass.states.get(old_entity.entity_id) is not None
 
 
 async def test_auth_error_starts_reauth(
