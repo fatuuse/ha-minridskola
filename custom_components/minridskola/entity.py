@@ -6,19 +6,14 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import ChildDeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import (
-    CONF_CHILD_ID,
-    CONF_CHILD_NAME,
-    CONF_SCHOOL_ID,
-    CONF_SCHOOL_NAME,
-    DOMAIN,
-)
+from .const import CONF_CHILD_NAME
 from .coordinator import MinRidskolaCoordinator
+from .devices import child_base_id, child_identifier
 
 # Values such as "next lesson" change when a lesson ends, without new data.
 # They are recomputed locally (no network) on this interval.
@@ -37,16 +32,15 @@ class MinRidskolaEntity(CoordinatorEntity[MinRidskolaCoordinator]):
         super().__init__(coordinator)
         self.entity_description = description
         entry = coordinator.config_entry
-        base_id = f"{entry.data[CONF_SCHOOL_ID]}_{entry.data[CONF_CHILD_ID]}"
-        self._attr_unique_id = f"{base_id}_{description.key}"
-        # Entity id starts with the domain (e.g. sensor.minridskola_next_lesson)
-        # instead of the child's name. Only applies when the entity is first created.
-        self._attr_suggested_object_id = f"{DOMAIN}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, base_id)},
+        self._attr_unique_id = f"{child_base_id(entry)}_{description.key}"
+        # Entity IDs follow Home Assistant's own format (Settings > System >
+        # Entity ID format). The rider is a child device of the "Min Ridskola"
+        # parent device, so the default format gives e.g.
+        # sensor.min_ridskola_<child>_next_lesson.
+        self._attr_device_info = ChildDeviceInfo(
+            identifiers={child_identifier(entry)},
+            parent_device_id=coordinator.parent_device_id,
             name=entry.data[CONF_CHILD_NAME],
-            manufacturer=entry.data[CONF_SCHOOL_NAME],
-            model="Min Ridskola",
         )
         self._update_from_data()
 

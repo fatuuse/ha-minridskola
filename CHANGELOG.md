@@ -1,8 +1,25 @@
+## 0.3.3
+- Entitets-id: barnets enhet ligger nu under en överordnad enhet "Min Ridskola" (per ridskola). Home Assistants standardformat för entitets-id tar med den överordnade enheten, så nya entiteter får id som sensor.min_ridskola_<barn>_nasta_lektion. suggested_object_id (som Home Assistant ignorerade) är borttagen. Befintliga entiteter behåller sina id.
+- CI: testerna (tests.yml) körs även en gång i månaden mot senaste Home Assistant och kan köras manuellt.
+- CI: hassfest (validate.yml) körs även en gång i månaden och kan köras manuellt, för att upptäcka ändringar i nya Home Assistant-versioner.
+- CI: nattliga körningar borttagna i tests.yml och validate.yml; de körs vid push och pull request. Bara live-check.yml är schemalagd.
+- Ny workflow live-check.yml med scripts/live_check.py: en gång i månaden (och manuellt) kontrolleras att skollistan, en skolas inloggningsformulär och spärren för lektionssidan utan session ser ut som integrationen förväntar sig. Ingen inloggning och inga hemligheter.
+- CI: HACS-valideringen ligger i en egen workflow (hacs.yml); validate.yml kör bara hassfest.
+- hacs.json: hide_default_branch, så HACS bara erbjuder releaser (huvudgrenen har ingen zip att installera).
+- hacs.json: country SE, så HACS visar integrationen för användare i Sverige.
+
+## 0.3.2
+- Ridlärarens meddelande visas på nästa lektion som inte är slut, samt på lektioner i veckor som meddelandet nämner (även skrivet "v.52"). Tidigare visades ett meddelande utan veckonummer på alla lektioner och "v.52" kändes inte igen.
+- Historiken läses om vid nästa uppdatering om veckan för en avslutad lektion ännu inte finns i den (sajten registrerar närvaro i efterhand), i upp till 7 dagar.
+- Kalendern använder CalendarEntityDescription. Med en vanlig EntityDescription gick kalendern inte att skapa i nyare Home Assistant (saknat fält initial_color); hittat av HA-testerna.
+- Config flow importerar probatio i stället för voluptuous (Home Assistants valideringsmotor sedan 2026.9). hacs.json kräver nu Home Assistant 2026.9.0 eller senare.
+- CI och pyproject: Python 3.14, som Home Assistant numera kräver. Med 3.13 valde uv en flera år gammal pytest-homeassistant-custom-component (och Home Assistant 2021.5), vilket gjorde att installationen föll. Testpaketet har nu en lägsta version så att det inte kan hända igen.
+
 ## 0.3.1
 - Färre anrop: rutinuppdatering varannan dag (tidigare varje dygn) och bara två uppdateringar per lektion, 60 min före (detaljer) och 30 min efter (historik), i stället för var 15:e minut. En rutinuppdatering som skulle hamna på en lektionsdag hoppas över. Sessionen hålls inte längre öppen. Cirka 25-30 anrop i veckan med en lektion, tidigare cirka 54.
 
 ## 0.3.0
-- CI: testerna körs bara i tests.yml (med täckningsrapport och nattlig körning mot senaste Home Assistant). validate.yml kör bara hassfest och HACS; lint och typkontroll ligger i quality.yml.
+- CI: testerna körs bara i tests.yml (med täckningsrapport). validate.yml kör bara hassfest och HACS; lint och typkontroll ligger i quality.yml.
 - Ny workflow delete-tag.yml: när en release tas bort på GitHub tas även dess tagg bort.
 - Workflows: samma actionversioner överallt (actions/checkout@v6, actions/setup-python@v6, astral-sh/setup-uv@v7).
 - CodeQL-workflow (codeql.yml) som skannar Python-koden och workflowfilerna vid push och pull request mot main.

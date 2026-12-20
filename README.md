@@ -17,6 +17,9 @@ Settings > Devices & services > Add integration > Min Ridskola: choose school, e
 
 If the school list cannot be read, the school is entered manually. The school is then identified by an **ID number** (format `NNNN-NNNN-NNNN`), not by name. Ask your riding school for it.
 
+## Entity IDs
+Entity IDs follow Home Assistant's own format (Settings > System > Entity ID format). Each child's device sits under a parent device named "Min Ridskola", so with the default format new entities get IDs such as `sensor.min_ridskola_<child>_next_lesson`. Existing entities keep their IDs.
+
 ## Debug
 Add to `configuration.yaml`:
 
