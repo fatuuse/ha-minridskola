@@ -1,3 +1,8 @@
+## 0.4.0
+- Kalendern: en händelse "Tränsa häst" före varje ridlektion, 30 min som standard. Längden ställs in under integrationens alternativ (0-60 min, 0 = av). Inte före teori eller avbokade lektioner.
+- Den överordnade enheten "Min Ridskola" är borttagen igen: en enhet per barn, som före 0.3.3. Den överordnade enheten (och underenheten) tas bort vid start när entiteterna har flyttat tillbaka; befintliga entitets-id behålls.
+- Enhetsuppslag använder de nya API:erna i Home Assistant (async_get_device_id_by_identifier).
+
 ## 0.3.3
 - Entitets-id: barnets enhet ligger nu under en överordnad enhet "Min Ridskola" (per ridskola). Home Assistants standardformat för entitets-id tar med den överordnade enheten, så nya entiteter får id som sensor.min_ridskola_<barn>_nasta_lektion. suggested_object_id (som Home Assistant ignorerade) är borttagen. Befintliga entiteter behåller sina id.
 - CI: testerna (tests.yml) körs även en gång i månaden mot senaste Home Assistant och kan köras manuellt.

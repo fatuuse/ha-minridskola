@@ -65,7 +65,11 @@
       "settings": {
         "title": "Settings",
         "data": {
-          "debug": "Capture responses for debug dump"
+          "debug": "Capture responses for debug dump",
+          "tack_up_minutes": "Tack-up time before riding lessons (0 = off)"
+        },
+        "data_description": {
+          "tack_up_minutes": "A \"Tack up horse\" event of this length is added to the calendar right before each riding lesson."
         }
       }
     },
@@ -102,7 +106,8 @@
       "options": {
         "lesson": "Riding lesson",
         "theory": "Riding lesson (theory)",
-        "cancelled": "Riding lesson - cancelled"
+        "cancelled": "Riding lesson - cancelled",
+        "tack_up": "Tack up horse"
       }
     }
   },

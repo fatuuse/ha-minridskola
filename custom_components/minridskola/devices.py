@@ -1,7 +1,8 @@
-"""Devices: a parent device per riding school and a child device per rider.
+"""Devices: one device per rider.
 
-Home Assistant's default entity ID format includes the parent device of a child
-device, so entities get IDs such as sensor.min_ridskola_<child>_next_lesson.
+Versions 0.3.3 to 0.3.4 put the rider as a child device under a parent device
+"Min Ridskola". That is undone here: after the entities have moved back to the
+rider's own device, the parent device (and with it the child device) is removed.
 """
 
 from __future__ import annotations
@@ -13,13 +14,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import (
-    CONF_CHILD_ID,
-    CONF_SCHOOL_ID,
-    CONF_SCHOOL_NAME,
-    DOMAIN,
-    PARENT_DEVICE_NAME,
-)
+from .const import CONF_CHILD_ID, CONF_SCHOOL_ID, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,45 +24,26 @@ def child_base_id(entry: ConfigEntry) -> str:
     return f"{entry.data[CONF_SCHOOL_ID]}_{entry.data[CONF_CHILD_ID]}"
 
 
-def parent_identifier(entry: ConfigEntry) -> tuple[str, str]:
-    """Identifier of the parent device (the riding school)."""
-    return (DOMAIN, f"school_{entry.data[CONF_SCHOOL_ID]}")
-
-
-def child_identifier(entry: ConfigEntry) -> tuple[str, str]:
-    """Identifier of the child device (the rider)."""
-    return (DOMAIN, f"{child_base_id(entry)}_rider")
-
-
-def legacy_identifier(entry: ConfigEntry) -> tuple[str, str]:
-    """Identifier of the regular device used before child devices (0.3.3 and older)."""
+def device_identifier(entry: ConfigEntry) -> tuple[str, str]:
+    """Identifier of the rider's device."""
     return (DOMAIN, child_base_id(entry))
 
 
-@callback
-def async_register_parent_device(hass: HomeAssistant, entry: ConfigEntry) -> str:
-    """Create the parent device and return its device id."""
-    device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id,
-        identifiers={parent_identifier(entry)},
-        name=PARENT_DEVICE_NAME,
-        manufacturer=entry.data[CONF_SCHOOL_NAME],
-        model="Min Ridskola",
-        entry_type=dr.DeviceEntryType.SERVICE,
-    )
-    return device.id
+def former_parent_identifier(entry: ConfigEntry) -> tuple[str, str]:
+    """Identifier of the former parent device "Min Ridskola"."""
+    return (DOMAIN, f"school_{entry.data[CONF_SCHOOL_ID]}")
 
 
 @callback
-def async_remove_legacy_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Remove the old regular device once its entities have moved to the child.
+def async_remove_former_parent_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Remove the former parent device once the entities are back on the rider.
 
-    Call after the platforms are set up. Entities keep their entity IDs; only a
-    device left without entities is removed.
+    Call after the platforms are set up. Entities keep their entity IDs; the
+    device is only removed when no entity is left on it.
     """
     try:
         device_id = dr.async_get_device_id_by_identifier(
-            hass, legacy_identifier(entry), config_entry_id=entry.entry_id
+            hass, former_parent_identifier(entry), config_entry_id=entry.entry_id
         )
     except ValueError:
         return
@@ -76,8 +52,9 @@ def async_remove_legacy_device(hass: HomeAssistant, entry: ConfigEntry) -> None:
     )
     if entities:
         _LOGGER.debug(
-            "[setup] Old device still has %d entities, not removed", len(entities)
+            "[setup] Former parent device still has %d entities, not removed",
+            len(entities),
         )
         return
     dr.async_get(hass).async_remove_device(device_id)
-    _LOGGER.debug("[setup] Removed old device (entities moved to child device)")
+    _LOGGER.debug('[setup] Removed former parent device "Min Ridskola"')

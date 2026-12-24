@@ -289,3 +289,21 @@ def missing_history_weeks(
         if (iso.year, iso.week) not in present:
             missing.add((iso.year, iso.week))
     return missing
+
+
+@dataclass(frozen=True)
+class TackUp:
+    """Time to tack up the horse before a riding lesson."""
+
+    lesson: Lesson
+    start: datetime
+    end: datetime
+
+
+def tack_up_slots(lessons: list[Lesson], minutes: int = 30) -> list[TackUp]:
+    """A tack-up slot right before each riding lesson (not cancelled, not theory)."""
+    return [
+        TackUp(lesson, lesson.start - timedelta(minutes=minutes), lesson.start)
+        for lesson in lessons
+        if not lesson.cancelled and lesson.kind != THEORY_KIND
+    ]

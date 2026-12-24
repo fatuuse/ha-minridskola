@@ -15,10 +15,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_TACK_UP_MINUTES, DOMAIN, TACK_UP_MINUTES
 from .coordinator import MinRidskolaConfigEntry, MinRidskolaCoordinator
 from .entity import MinRidskolaEntity
-from .summaries import THEORY_KIND, Lesson, next_lesson
+from .summaries import THEORY_KIND, Lesson, TackUp, tack_up_slots
 
 PARALLEL_UPDATES = 0
 
@@ -58,6 +58,31 @@ def to_event(lesson: Lesson, titles: dict[str, str]) -> CalendarEvent:
     )
 
 
+def tack_up_event(slot: TackUp, titles: dict[str, str]) -> CalendarEvent:
+    """Calendar event for tacking up the horse before a lesson."""
+    return CalendarEvent(
+        start=slot.start,
+        end=slot.end,
+        summary=titles.get(TITLE_PREFIX + "tack_up", "tack_up"),
+        description=slot.lesson.horse,
+        location=slot.lesson.location,
+        uid=f"{slot.lesson.lesson_id}_tack_up",
+    )
+
+
+def calendar_events(
+    lessons: list[Lesson], titles: dict[str, str], tack_up_minutes: int
+) -> list[CalendarEvent]:
+    """All calendar events: the lessons and a tack-up event before each riding lesson."""
+    events = [to_event(lesson, titles) for lesson in lessons]
+    if tack_up_minutes > 0:
+        events += [
+            tack_up_event(slot, titles)
+            for slot in tack_up_slots(lessons, tack_up_minutes)
+        ]
+    return sorted(events, key=lambda e: e.start)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: MinRidskolaConfigEntry,
@@ -71,7 +96,7 @@ async def async_setup_entry(
 
 
 class LessonCalendar(MinRidskolaEntity, CalendarEntity):
-    """All lessons for the child."""
+    """All lessons for the child, with a tack-up event before each riding lesson."""
 
     _clock_dependent = True
 
@@ -79,12 +104,23 @@ class LessonCalendar(MinRidskolaEntity, CalendarEntity):
         self, coordinator: MinRidskolaCoordinator, titles: dict[str, str]
     ) -> None:
         self._titles = titles
+        self._tack_up_minutes = int(
+            coordinator.config_entry.options.get(CONF_TACK_UP_MINUTES, TACK_UP_MINUTES)
+        )
         self._event: CalendarEvent | None = None
         super().__init__(coordinator, LESSONS)
 
     def _update_from_data(self) -> None:
-        lesson = next_lesson(self.coordinator.data or [], dt_util.now())
-        self._event = to_event(lesson, self._titles) if lesson else None
+        # The current or next event that has not ended (tack-up or lesson).
+        now = dt_util.now()
+        lessons = [
+            lesson
+            for lesson in self.coordinator.data or []
+            if not lesson.cancelled and lesson.end > now
+        ]
+        events = calendar_events(lessons, self._titles, self._tack_up_minutes)
+        upcoming = [e for e in events if e.end > now]
+        self._event = upcoming[0] if upcoming else None
 
     def _snapshot(self) -> tuple[object, ...]:
         return (self._event,)
@@ -97,7 +133,9 @@ class LessonCalendar(MinRidskolaEntity, CalendarEntity):
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
         return [
-            to_event(lesson, self._titles)
-            for lesson in self.coordinator.data or []
-            if lesson.start < end_date and lesson.end > start_date
+            event
+            for event in calendar_events(
+                self.coordinator.data or [], self._titles, self._tack_up_minutes
+            )
+            if event.start < end_date and event.end > start_date
         ]

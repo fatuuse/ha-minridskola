@@ -6,14 +6,14 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import ChildDeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_CHILD_NAME
+from .const import CONF_CHILD_NAME, CONF_SCHOOL_NAME
 from .coordinator import MinRidskolaCoordinator
-from .devices import child_base_id, child_identifier
+from .devices import child_base_id, device_identifier
 
 # Values such as "next lesson" change when a lesson ends, without new data.
 # They are recomputed locally (no network) on this interval.
@@ -34,13 +34,12 @@ class MinRidskolaEntity(CoordinatorEntity[MinRidskolaCoordinator]):
         entry = coordinator.config_entry
         self._attr_unique_id = f"{child_base_id(entry)}_{description.key}"
         # Entity IDs follow Home Assistant's own format (Settings > System >
-        # Entity ID format). The rider is a child device of the "Min Ridskola"
-        # parent device, so the default format gives e.g.
-        # sensor.min_ridskola_<child>_next_lesson.
-        self._attr_device_info = ChildDeviceInfo(
-            identifiers={child_identifier(entry)},
-            parent_device_id=coordinator.parent_device_id,
+        # Entity ID format), built from the device (the rider) and entity names.
+        self._attr_device_info = DeviceInfo(
+            identifiers={device_identifier(entry)},
             name=entry.data[CONF_CHILD_NAME],
+            manufacturer=entry.data[CONF_SCHOOL_NAME],
+            model="Min Ridskola",
         )
         self._update_from_data()
 

@@ -26,7 +26,6 @@ from .const import (
     LEAD_MINUTES,
     RETRY_MINUTES,
 )
-from .devices import async_register_parent_device
 from .errors import AuthError, ConnectError, ParseError
 from .summaries import (
     HistoryEntry,
@@ -67,8 +66,6 @@ class MinRidskolaCoordinator(DataUpdateCoordinator[list[Lesson]]):
             password=entry.data[CONF_PASSWORD],
             debug=entry.options.get(CONF_DEBUG, False),
         )
-        # Parent device of the rider's child device (must exist before entities).
-        self.parent_device_id = async_register_parent_device(hass, entry)
         self.history: list[HistoryEntry] = []  # newest first
         # When the history page was last read; it only changes after a lesson.
         self._history_read_at: datetime | None = None

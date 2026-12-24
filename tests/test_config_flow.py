@@ -18,6 +18,7 @@ from custom_components.minridskola.const import (
     CONF_PASSWORD,
     CONF_SCHOOL_ID,
     CONF_SCHOOL_NAME,
+    CONF_TACK_UP_MINUTES,
     CONF_USERNAME,
     DOMAIN,
 )
@@ -213,7 +214,7 @@ async def test_options_settings(hass: HomeAssistant) -> None:
     )
     assert result["step_id"] == "settings"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_DEBUG: True}
+        result["flow_id"], {CONF_DEBUG: True, CONF_TACK_UP_MINUTES: 45}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert entry.options == {CONF_DEBUG: True}
+    assert entry.options == {CONF_DEBUG: True, CONF_TACK_UP_MINUTES: 45}
