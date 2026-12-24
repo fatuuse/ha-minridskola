@@ -5,8 +5,6 @@ from __future__ import annotations
 from typing import Final
 
 DOMAIN: Final = "minridskola"
-# Parent device for each riding school; first part of the default entity IDs.
-PARENT_DEVICE_NAME: Final = "Min Ridskola"
 
 BASE_URL: Final = "https://ww2.minridskola.se"
 
@@ -17,6 +15,7 @@ CONF_CHILD_NAME: Final = "child_name"
 CONF_USERNAME: Final = "username"
 CONF_PASSWORD: Final = "password"
 CONF_DEBUG: Final = "debug"
+CONF_TACK_UP_MINUTES: Final = "tack_up_minutes"
 
 # Update schedule: every IDLE_INTERVAL_HOURS, and around each lesson at
 # LEAD_MINUTES before the start (details are read) and AFTER_LESSON_MINUTES after
@@ -26,6 +25,11 @@ IDLE_INTERVAL_HOURS: Final = 48
 LEAD_MINUTES: Final = 60
 AFTER_LESSON_MINUTES: Final = 30
 RETRY_MINUTES: Final = 15
+
+# A "tack up the horse" event in the calendar before each riding lesson
+# (minutes; set in the options, 0 = off).
+TACK_UP_MINUTES: Final = 30
+TACK_UP_MAX_MINUTES: Final = 60
 
 DEBUG_DIR: Final = "minridskola_debug"
 DEBUG_BUFFER_SIZE: Final = 20

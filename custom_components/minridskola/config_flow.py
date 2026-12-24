@@ -18,6 +18,9 @@ from homeassistant.config_entries import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -33,10 +36,13 @@ from .const import (
     CONF_PASSWORD,
     CONF_SCHOOL_ID,
     CONF_SCHOOL_NAME,
+    CONF_TACK_UP_MINUTES,
     CONF_USERNAME,
     DEBUG_DIR,
     DOMAIN,
     SCHOOL_ID_PATTERN,
+    TACK_UP_MAX_MINUTES,
+    TACK_UP_MINUTES,
 )
 from .coordinator import MinRidskolaConfigEntry
 from .errors import AuthError, ConnectError, ParseError
@@ -261,12 +267,26 @@ class MinRidskolaOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            data = dict(user_input)
+            data[CONF_TACK_UP_MINUTES] = int(data[CONF_TACK_UP_MINUTES])
+            return self.async_create_entry(data=data)
         opts = self.config_entry.options
         return self.async_show_form(
             step_id="settings",
             data_schema=vol.Schema(
                 {
+                    vol.Required(
+                        CONF_TACK_UP_MINUTES,
+                        default=opts.get(CONF_TACK_UP_MINUTES, TACK_UP_MINUTES),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=0,
+                            max=TACK_UP_MAX_MINUTES,
+                            step=5,
+                            unit_of_measurement="min",
+                            mode=NumberSelectorMode.SLIDER,
+                        )
+                    ),
                     vol.Required(CONF_DEBUG, default=opts.get(CONF_DEBUG, False)): bool,
                 }
             ),

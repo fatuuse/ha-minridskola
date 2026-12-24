@@ -154,27 +154,19 @@ async def test_setup_entities_and_unload(
     calendar = hass.states.get(_entity_id(hass, "calendar", "lessons"))
     assert calendar is not None
     assert calendar.state == "off"  # not during the lesson
-    assert calendar.attributes["message"] == "Riding lesson"  # translated title
+    # The next event is tacking up the horse, 30 minutes before the lesson.
+    assert calendar.attributes["message"] == "Tack up horse"  # translated title
+    assert calendar.attributes["start_time"] == "2026-11-30 16:45:00"
 
     assert hass.states.get(_entity_id(hass, "button", "refresh")) is not None
 
-    # The rider is a child device of a parent device named after the integration.
-    # Child devices belong to their parent, not to the config entry, so they are
-    # found through the entity.
-    devices = dr.async_get(hass)
+    # One device per rider, named after the child.
     entity = er.async_get(hass).async_get(_entity_id(hass, "sensor", "next_lesson"))
     assert entity is not None
     assert entity.device_id is not None
-    child = devices.async_get(entity.device_id)
-    assert child is not None
-    parent_id = dr.async_get_device_id_by_identifier(
-        hass, (DOMAIN, f"school_{SCHOOL_ID}"), config_entry_id=entry.entry_id
-    )
-    parent = devices.async_get(parent_id)
-    assert parent is not None
-    assert parent.name == "Min Ridskola"
-    assert child.parent_device_id == parent.id
-    assert child.name == "Test Child A"
+    device = dr.async_get(hass).async_get(entity.device_id)
+    assert device is not None
+    assert device.name == "Test Child A"
 
     await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
@@ -213,13 +205,19 @@ async def test_refreshes_around_lesson(
     assert mock_client.async_get_lessons.await_count == 3
 
 
-async def test_old_device_replaced_entity_ids_kept(
+async def test_former_parent_device_removed_entity_ids_kept(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
-    # Before 0.3.4 the rider was a regular device with the entities on it.
-    old_device = dr.async_get(hass).async_get_or_create(
+    # 0.3.3-0.3.4 had a parent device "Min Ridskola" with the rider under it.
+    devices = dr.async_get(hass)
+    parent = devices.async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}")},
+        identifiers={(DOMAIN, f"school_{SCHOOL_ID}")},
+        name="Min Ridskola",
+    )
+    rider = devices.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"{SCHOOL_ID}_{CHILD_ID}_rider")},
         name="Test Child A",
     )
     old_entity = er.async_get(hass).async_get_or_create(
@@ -227,15 +225,25 @@ async def test_old_device_replaced_entity_ids_kept(
         DOMAIN,
         f"{SCHOOL_ID}_{CHILD_ID}_next_lesson",
         config_entry=entry,
-        device_id=old_device.id,
+        device_id=rider.id,
     )
     await _setup(hass, entry)
 
     entity = er.async_get(hass).async_get(old_entity.entity_id)
     assert entity is not None  # same entity ID as before
-    assert entity.device_id != old_device.id
-    assert dr.async_get(hass).async_get(old_device.id) is None  # old device removed
+    assert entity.device_id != rider.id  # moved back to the rider's own device
+    assert devices.async_get(parent.id) is None  # former parent device removed
     assert hass.states.get(old_entity.entity_id) is not None
+
+
+async def test_tack_up_length_from_options(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    hass.config_entries.async_update_entry(entry, options={"tack_up_minutes": 0})
+    await _setup(hass, entry)
+    calendar = hass.states.get(_entity_id(hass, "calendar", "lessons"))
+    assert calendar is not None
+    assert calendar.attributes["message"] == "Riding lesson"  # tack-up turned off
 
 
 async def test_auth_error_starts_reauth(

@@ -10,7 +10,7 @@ from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
 from .coordinator import MinRidskolaConfigEntry, MinRidskolaCoordinator
-from .devices import async_remove_legacy_device
+from .devices import async_remove_former_parent_device
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MinRidskolaConfigEntry) 
     entry.runtime_data = coordinator
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    async_remove_legacy_device(hass, entry)
+    async_remove_former_parent_device(hass, entry)
     return True
 
 

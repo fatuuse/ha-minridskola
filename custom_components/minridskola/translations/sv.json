@@ -65,7 +65,11 @@
       "settings": {
         "title": "Inställningar",
         "data": {
-          "debug": "Spara svar för debug-dump"
+          "debug": "Spara svar för debug-dump",
+          "tack_up_minutes": "Tid för tränsning före ridlektion (0 = av)"
+        },
+        "data_description": {
+          "tack_up_minutes": "En händelse \"Tränsa häst\" med den här längden läggs i kalendern direkt före varje ridlektion."
         }
       }
     },
@@ -102,7 +106,8 @@
       "options": {
         "lesson": "Ridlektion",
         "theory": "Ridlektion (teori)",
-        "cancelled": "Ridlektion - avbokad"
+        "cancelled": "Ridlektion - avbokad",
+        "tack_up": "Tränsa häst"
       }
     }
   },

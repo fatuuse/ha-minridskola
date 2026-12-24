@@ -5,7 +5,7 @@ Follow riding lessons published on https://minridskola.se.
 Svenska: [README.sv.md](README.sv.md)
 
 ## Provides
-- Calendar `Lessons` per child
+- Calendar `Lessons` per child, with a "Tack up horse" event before each riding lesson (30 minutes by default; set the length, or 0 to turn it off, in Options > Settings)
 - Button `Refresh data` (update now)
 - Sensors: `Next lesson`, `Upcoming lessons`, `Last horse` (from attendance history)
 
@@ -18,7 +18,7 @@ Settings > Devices & services > Add integration > Min Ridskola: choose school, e
 If the school list cannot be read, the school is entered manually. The school is then identified by an **ID number** (format `NNNN-NNNN-NNNN`), not by name. Ask your riding school for it.
 
 ## Entity IDs
-Entity IDs follow Home Assistant's own format (Settings > System > Entity ID format). Each child's device sits under a parent device named "Min Ridskola", so with the default format new entities get IDs such as `sensor.min_ridskola_<child>_next_lesson`. Existing entities keep their IDs.
+Entity IDs follow Home Assistant's own format (Settings > System > Entity ID format), built from the device name (the child) and the entity name. Existing entities keep their IDs.
 
 ## Debug
 Add to `configuration.yaml`:

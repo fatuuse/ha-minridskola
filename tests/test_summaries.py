@@ -159,3 +159,13 @@ def test_missing_history_weeks() -> None:
     future = _lesson("f", 3)
     cancelled = _lesson("c", -3, cancelled=True)
     assert summaries.missing_history_weeks([future, cancelled], [], NOW) == set()
+
+
+def test_tack_up_before_riding_lessons_only() -> None:
+    riding = _lesson("r", 3)
+    theory = Lesson("t", riding.start, riding.end, kind="TEORI")
+    cancelled = _lesson("c", 5, cancelled=True)
+    slots = summaries.tack_up_slots([riding, theory, cancelled], minutes=30)
+    assert len(slots) == 1
+    assert slots[0].start == riding.start - timedelta(minutes=30)
+    assert slots[0].end == riding.start
