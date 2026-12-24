@@ -17,6 +17,21 @@ import pytest
 ROOT = Path(__file__).parent
 FIXTURES = ROOT / "fixtures"
 
+# pytest-homeassistant-custom-component patches habluetooth.util.recover_adapter in
+# an autouse fixture, but newer habluetooth no longer has it. Provide a no-op so
+# the patch has something to replace. Remove when the plugin is fixed upstream.
+try:
+    import habluetooth.util as _habluetooth_util
+except ImportError:
+    pass
+else:
+    if not hasattr(_habluetooth_util, "recover_adapter"):
+
+        async def _recover_adapter(*_args: object, **_kwargs: object) -> bool:
+            return False
+
+        _habluetooth_util.recover_adapter = _recover_adapter  # type: ignore[attr-defined]
+
 try:
     import aiohttp  # noqa: F401
 except ImportError:
