@@ -1,3 +1,7 @@
+## 0.4.1
+- CI: release.yml sätter release notes från avsnittet för versionen i CHANGELOG.md (`gh release edit --notes-file`). Saknas avsnittet blir det en varning och texten lämnas orörd.
+- Tester: tillfällig shim i tests/conftest.py för `habluetooth.util.recover_adapter`. Nyare habluetooth saknar funktionen, men pytest-homeassistant-custom-component mockar den fortfarande, så alla tester föll redan vid setup.
+
 ## 0.4.0
 - Kalendern: en händelse "Tränsa häst" före varje ridlektion, 30 min som standard. Längden ställs in under integrationens alternativ (0-60 min, 0 = av). Inte före teori eller avbokade lektioner.
 - Den överordnade enheten "Min Ridskola" är borttagen igen: en enhet per barn, som före 0.3.3. Den överordnade enheten (och underenheten) tas bort vid start när entiteterna har flyttat tillbaka; befintliga entitets-id behålls.
