@@ -192,9 +192,14 @@ _MESSAGE_RE = re.compile(
 )
 
 
+def is_lesson_detail_page(html: str) -> bool:
+    """Whether a page is the lesson details tab (Lekt_VisaLektion1)."""
+    return "Lektionsuppgifter" in html
+
+
 def parse_lesson_detail(html: str) -> LessonDetail:
-    """Parse Lekt_VisaLektion0: lesson period and message from the instructor."""
-    if "Lektionsuppgifter" not in html:
+    """Parse the lesson details tab: lesson period and message from the instructor."""
+    if not is_lesson_detail_page(html):
         raise ParseError("'Lektionsuppgifter' not found on lesson detail page")
     period_start: date | None = None
     period_end: date | None = None
