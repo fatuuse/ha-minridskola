@@ -23,6 +23,7 @@ from .const import (
     PATH_CANCELLATIONS,
     PATH_HISTORY,
     PATH_LESSON_DETAIL,
+    PATH_LESSON_INFO,
     PATH_LESSONS,
     PATH_LOGIN_PAGE,
     PATH_LOGIN_POST,
@@ -33,6 +34,7 @@ from .const import (
 )
 from .errors import AuthError, ConnectError, ParseError
 from .parsers import (
+    is_lesson_detail_page,
     parse_autosubmit_form,
     parse_cancellations,
     parse_hidden_fields,
@@ -322,15 +324,27 @@ class MinRidskolaClient:
                 "requested" if refresh_details else "not cached",
             )
             detail_url = f"{PATH_LESSON_DETAIL}?KNummerPlats={quote(w.key)}"
+            # Selects the lesson in the session, then redirects to whichever tab
+            # the account last showed (details, cancellations or history).
+            body = await self._request("GET", detail_url)
+            detail_opened = True
+            if not is_lesson_detail_page(body):
+                _LOGGER.debug(
+                    "[fetch] %s: site opened another tab, reading the details tab",
+                    w.lesson_id,
+                )
+                body = await self._request("GET", PATH_LESSON_INFO)
+            complete = True
             try:
-                detail = parse_lesson_detail(await self._request("GET", detail_url))
+                detail = parse_lesson_detail(body)
             except ParseError as err:
                 _LOGGER.debug(
                     "[parse] Detail page not parsed for %s: %r", w.lesson_id, err
                 )
-                enriched.append(w)
-                continue
-            detail_opened = True
+                # Still read the cancellations so closed days are known; the
+                # details are not cached and are tried again next time.
+                detail = LessonDetail()
+                complete = False
             # Session-bound: shows the detail page opened just before.
             try:
                 days = parse_cancellations(
@@ -352,7 +366,8 @@ class MinRidskolaClient:
                 ", ".join(f"{d:%m-%d} {st}" for d, st in days if st != "normal")
                 or f"{len(days)} normal",
             )
-            self._detail_cache[w.key] = detail
+            if complete:
+                self._detail_cache[w.key] = detail
             enriched.append(with_detail(w, detail))
         history = await self._get_history(weekly, refresh_history, detail_opened)
         return [replace(w, history=history) for w in enriched]
