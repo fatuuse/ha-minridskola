@@ -49,6 +49,9 @@ PATH_START: Final = "/XenoWebb/Main_Start.aspx"
 PATH_LESSON_DETAIL: Final = (
     "/XenoWebb/Lektioner/Lekt_VisaLektion0.aspx"  # ?KNummerPlats=<raw id>
 )
+# Lekt_VisaLektion0 selects the lesson and redirects to the tab last shown for
+# the account; Lekt_VisaLektion1 is the details tab for the selected lesson.
+PATH_LESSON_INFO: Final = "/XenoWebb/Lektioner/Lekt_VisaLektion1.aspx"  # session-bound
 PATH_HISTORY: Final = "/XenoWebb/Lektioner/Lekt_VisaLektion3.aspx"  # session-bound: open detail page first
 PATH_LESSONS: Final = "/XenoWebb/Lektioner/Lekt_Start.aspx"
 PATH_CANCELLATIONS: Final = "/XenoWebb/Lektioner/Lekt_VisaLektion2.aspx"  # session-bound: open detail page first
