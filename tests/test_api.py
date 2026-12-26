@@ -261,3 +261,40 @@ async def test_fresh_login_with_wrong_page_still_raises() -> None:
     with pytest.raises(ParseError):
         await _client(session).async_get_lessons()
     assert session.paths().count("/Init_LoggaIn.aspx") == 1  # no retry loop
+
+
+INFO = "/XenoWebb/Lektioner/Lekt_VisaLektion1.aspx"
+
+
+async def test_detail_redirect_to_other_tab_reads_details_tab() -> None:
+    # The site redirects to the tab the account last showed, here cancellations.
+    session = FakeSession(
+        _routes(
+            {
+                DETAIL: _page(_fixture("lekt_visa2.html")),
+                INFO: _page(_fixture("lekt_visa0.html")),
+            }
+        )
+    )
+    client = _client(session)
+    weekly = await client.async_get_lessons()
+    paths = session.paths()
+    assert paths.index(DETAIL) < paths.index(INFO) < paths.index(CANCELLATIONS)
+    assert weekly[0].period_end is not None  # details parsed from the details tab
+    assert weekly[0].days  # cancellations parsed
+    assert paths.count(DETAIL) == 1  # history reuses the selected lesson
+    session.calls.clear()
+    await client.async_get_lessons()
+    assert INFO not in session.paths()  # details cached
+
+
+async def test_details_missing_still_reads_cancellations() -> None:
+    other = _fixture("lekt_visa2.html")
+    session = FakeSession(_routes({DETAIL: _page(other), INFO: _page(other)}))
+    client = _client(session)
+    weekly = await client.async_get_lessons()
+    assert weekly[0].period_end is None
+    assert weekly[0].days  # closed days known even without the details
+    session.calls.clear()
+    await client.async_get_lessons()
+    assert INFO in session.paths()  # not cached, tried again
