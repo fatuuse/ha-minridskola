@@ -1,3 +1,8 @@
+## 0.4.2
+- CI: testerna körs mot både lägsta stödda Home Assistant (2026.9.0, från hacs.json) och senaste versionen. pyproject.toml kräver homeassistant>=2026.9.0 i testgruppen.
+- Lektionsdetaljer: sidan för en lektion skickar vidare till den flik kontot senast visade (t.ex. Avbokningar). Då läses fliken Lektionsuppgifter (Lekt_VisaLektion1) direkt, så att period och meddelande hittas. Utan period visades lektioner efter periodens slut, och avbokningar och stängda dagar (t.ex. 28 dec) saknades.
+- Avbokningar läses även om lektionsuppgifterna inte går att tolka; uppgifterna försöker då läsas igen vid nästa hämtning.
+
 ## 0.4.1
 - CI: release.yml sätter release notes från avsnittet för versionen i CHANGELOG.md (`gh release edit --notes-file`). Saknas avsnittet blir det en varning och texten lämnas orörd.
 - Tester: tillfällig shim i tests/conftest.py för `habluetooth.util.recover_adapter`. Nyare habluetooth saknar funktionen, men pytest-homeassistant-custom-component mockar den fortfarande, så alla tester föll redan vid setup.

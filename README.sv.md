@@ -13,6 +13,9 @@ English: [README.md](README.md)
 Varannan dag, samt 60 minuter före varje lektion (lektionsdetaljer och avbokningar läses) och 30 minuter efter att den slutat (närvarohistoriken läses). En rutinuppdatering som skulle hamna på en lektionsdag hoppas över. Varje uppdatering loggar in och ut. Knappen Uppdatera läser om allt direkt.
 
 ## Installation
+
+Kräver Home Assistant 2026.9.0 eller senare.
+
 Inställningar > Enheter och tjänster > Lägg till integration > Min Ridskola: välj skola, ange användarnamn och lösenord, välj barn.
 
 Om skollistan inte kan läsas anger du skolan manuellt. Skolan identifieras då med ett **ID-nummer** (format `NNNN-NNNN-NNNN`) och inte med namn. Fråga din ridskola efter numret.

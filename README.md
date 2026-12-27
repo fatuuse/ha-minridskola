@@ -13,6 +13,9 @@ Svenska: [README.sv.md](README.sv.md)
 Every 2 days, plus 60 minutes before each lesson (lesson details and cancellations are read) and 30 minutes after it ends (attendance history is read). A routine refresh that would fall on a lesson day is skipped. Each refresh signs in and out. The Refresh button reads everything at once.
 
 ## Setup
+
+Requires Home Assistant 2026.9.0 or later.
+
 Settings > Devices & services > Add integration > Min Ridskola: choose school, enter username and password, choose child.
 
 If the school list cannot be read, the school is entered manually. The school is then identified by an **ID number** (format `NNNN-NNNN-NNNN`), not by name. Ask your riding school for it.
