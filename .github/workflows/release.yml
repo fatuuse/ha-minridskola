@@ -89,3 +89,41 @@ jobs:
         with:
           tag_name: ${{ github.event.release.tag_name || inputs.tag }}
           files: ${{ steps.component_info.outputs.comp_dir }}/${{ steps.component_info.outputs.zip_name }}
+
+      - name: Extract release notes from CHANGELOG
+        id: notes
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ["RELEASE_TAG"].lstrip("v")
+          changelog = Path("CHANGELOG.md")
+          text = changelog.read_text(encoding="utf-8") if changelog.is_file() else ""
+
+          # The section under "## <version>" up to the next "## " heading.
+          match = re.search(
+              rf"^## v?{re.escape(version)}[ \t]*$\n(.*?)(?=^## |\Z)",
+              text,
+              re.MULTILINE | re.DOTALL,
+          )
+          notes = match.group(1).strip() if match else ""
+
+          found = bool(notes)
+          if not found:
+              print(f"::warning::No section '## {version}' in CHANGELOG.md; release notes left unchanged")
+          Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"found={str(found).lower()}\n")
+          PY
+
+      - name: Set release notes
+        if: steps.notes.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file release-notes.md

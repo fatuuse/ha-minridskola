@@ -90,12 +90,15 @@ def test_routine_refresh_before_far_lesson() -> None:
     assert purpose == "routine"
 
 
-def test_details_refresh_only_first_point() -> None:
-    lesson = _lesson("x", 3)
+def test_details_refresh_from_lead_until_start() -> None:
+    lesson = _lesson("x", 3)  # starts NOW + 3 h
+    assert not summaries.is_details_refresh([lesson], NOW + timedelta(hours=1))
     assert summaries.is_details_refresh([lesson], NOW + timedelta(hours=2))
-    assert not summaries.is_details_refresh(
-        [lesson], NOW + timedelta(hours=2, minutes=15)
-    )
+    # A retry after a failed refresh still reads the details before the lesson.
+    assert summaries.is_details_refresh([lesson], NOW + timedelta(hours=2, minutes=15))
+    assert not summaries.is_details_refresh([lesson], NOW + timedelta(hours=3))
+    cancelled = _lesson("c", 3, cancelled=True)
+    assert not summaries.is_details_refresh([cancelled], NOW + timedelta(hours=2))
 
 
 def test_history_only_at_last_point() -> None:

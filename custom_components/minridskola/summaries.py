@@ -248,11 +248,15 @@ def next_update_delay(
 def is_details_refresh(
     lessons: list[Lesson], now: datetime, lead: int = 60, margin: int = 5
 ) -> bool:
-    """True at the first refresh before a lesson (`lead` minutes before start)."""
+    """True for a refresh from `lead` minutes before a lesson until it starts.
+
+    The planned refresh is the one `lead` minutes before; a retry after a failed
+    refresh also falls in this window, so the details are still read before the
+    lesson. `margin` allows a timer that fires a little early.
+    """
     return any(
         not lesson.cancelled
-        and abs(lesson.start - timedelta(minutes=lead) - now)
-        <= timedelta(minutes=margin)
+        and lesson.start - timedelta(minutes=lead + margin) <= now < lesson.start
         for lesson in lessons
     )
 

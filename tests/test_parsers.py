@@ -186,3 +186,12 @@ def test_cancellations_small_screen_only() -> None:
     )
     days = parsers.parse_cancellations(html, date(2026, 11, 2))
     assert days == ((date(2027, 1, 4), DayStatus.NORMAL),)  # after a November start
+
+
+def test_cancellation_year_from_today_when_period_unknown() -> None:
+    html = (FIXTURES / "lekt_visa2.html").read_text(encoding="utf-8")
+    with_period = parsers.parse_cancellations(html, date(2026, 11, 2))
+    # Without the period the reference is today, here in January.
+    from_today = parsers.parse_cancellations(html, date(2027, 1, 5))
+    assert from_today == with_period
+    assert parsers.parse_cancellations(html, date(2026, 12, 29)) == with_period

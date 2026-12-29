@@ -1,14 +1,16 @@
 name: Validate
-# Home Assistant (hassfest) and HACS checks. Lint, types and tests run in
-# quality.yml and tests.yml.
+# Home Assistant manifest check (hassfest). HACS runs in hacs.yml; lint, types
+# and tests in quality.yml and tests.yml.
 permissions:
   contents: read
 on:
   push:
     branches: [main]
   pull_request:
+  # Monthly (2nd at 05:37 UTC), to catch changes in new Home Assistant versions.
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "37 5 2 * *"
+  workflow_dispatch:
 
 jobs:
   hassfest:
@@ -16,11 +18,3 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: home-assistant/actions/hassfest@master
-
-  hacs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: hacs/action@main
-        with:
-          category: integration

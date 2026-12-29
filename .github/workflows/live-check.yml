@@ -1,0 +1,28 @@
+name: Min Ridskola live check
+
+# Checks the public minridskola.se pages the integration depends on: the school
+# list, a school's sign-in form, and that the lessons page shows nothing without a
+# session. No sign-in and no secrets.
+# Runs once a month, on the 1st at 05:17 UTC, or manually from the Actions tab.
+on:
+  schedule:
+    - cron: "17 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: minridskola.se
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install dependencies
+        run: pip install aiohttp
+      - name: Check minridskola.se
+        run: python scripts/live_check.py

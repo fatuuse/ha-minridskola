@@ -1,3 +1,15 @@
+## 0.4.4
+- Före en lektion: misslyckas uppdateringen 60 min före start läser även nästa försök (15 min senare) lektionsuppgifter och avbokningar, så en avbokning samma dag inte missas.
+- Avbokningar: när sajten redan skickat vidare till fliken Avbokningar används den sidan i stället för att hämta den igen (ett anrop mindre).
+- Avbokningar: årtalet blev fel när perioden var okänd och dagens datum användes som referens (t.ex. i januari för en period som började i november). Nu väljs året som ligger inom ett halvår från referensen.
+- En hämtning i taget: schemalagd uppdatering, knappen Uppdatera och debug-dump delar inloggning och cookies och väntar nu på varandra.
+- Config flow: inloggningen avslutas även vid fel, och flödets HTTP-session släpps direkt efteråt i stället för vid avstängning av Home Assistant.
+- devices.py: rättad versionsuppgift i docstring.
+
+## 0.4.3
+- README: märken för Home Assistant-version, release, HACS, tester, installationer och om minridskola.se svarar, samt knappen Lägg till i HACS under Installation.
+- pyproject.toml: requires-python >=3.14.2, samma krav som Home Assistant 2026.9.0. Med >=3.14 kunde uv inte lösa beroendena.
+
 ## 0.4.2
 - CI: testerna körs mot både lägsta stödda Home Assistant (2026.9.0, från hacs.json) och senaste versionen. pyproject.toml kräver homeassistant>=2026.9.0 i testgruppen.
 - Lektionsdetaljer: sidan för en lektion skickar vidare till den flik kontot senast visade (t.ex. Avbokningar). Då läses fliken Lektionsuppgifter (Lekt_VisaLektion1) direkt, så att period och meddelande hittas. Utan period visades lektioner efter periodens slut, och avbokningar och stängda dagar (t.ex. 28 dec) saknades.

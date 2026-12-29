@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -69,15 +70,27 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
         self._password = ""
         self._schools: dict[str, str] = {}
         self._children: dict[str, str] = {}
-        self._client: MinRidskolaClient | None = None
 
-    def _new_client(self) -> MinRidskolaClient:
-        return MinRidskolaClient(
-            async_create_clientsession(self.hass),
+    @asynccontextmanager
+    async def _client(self, reason: str) -> AsyncIterator[MinRidskolaClient]:
+        """A client with its own cookie session, signed out and released afterwards.
+
+        A flow runs outside a config entry, so Home Assistant would only release
+        an auto-cleaned session at shutdown; this one is detached when done.
+        """
+        session = async_create_clientsession(self.hass, auto_cleanup=False)
+        client = MinRidskolaClient(
+            session,
             school_id=self._school_id,
             username=self._username,
             password=self._password,
         )
+        try:
+            yield client
+        finally:
+            # Also after an error, so no session lingers on the server.
+            await client.async_logout(reason)
+            session.detach()
 
     # Step 1: school (list from site; manual entry if the list cannot be read)
     async def async_step_user(
@@ -86,7 +99,8 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
         errors: dict[str, str] = {}
         if not self._schools:
             try:
-                schools = await self._new_client().async_get_schools()
+                async with self._client("school list") as client:
+                    schools = await client.async_get_schools()
                 self._schools = {s.school_id: s.name for s in schools}
             except (ConnectError, ParseError) as err:
                 _LOGGER.debug("Could not list schools, using manual entry: %r", err)
@@ -135,10 +149,9 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
         if user_input is not None:
             self._username = user_input[CONF_USERNAME]
             self._password = user_input[CONF_PASSWORD]
-            self._client = self._new_client()
             try:
-                children = await self._client.async_get_children()
-                await self._client.async_logout("config flow")
+                async with self._client("config flow") as client:
+                    children = await client.async_get_children()
             except AuthError:
                 errors["base"] = "invalid_auth"
             except ConnectError:
@@ -213,10 +226,9 @@ class MinRidskolaConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg
         if user_input is not None:
             self._username = user_input[CONF_USERNAME]
             self._password = user_input[CONF_PASSWORD]
-            client = self._new_client()
             try:
-                children = await client.async_get_children()
-                await client.async_logout("reauth")
+                async with self._client("reauth") as client:
+                    children = await client.async_get_children()
             except AuthError:
                 errors["base"] = "invalid_auth"
             except ConnectError:

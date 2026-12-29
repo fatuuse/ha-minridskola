@@ -1,5 +1,12 @@
 # Min Ridskola (Home Assistant)
 
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9+-blue?logo=home-assistant)](https://www.home-assistant.io/)
+[![Release](https://img.shields.io/github/v/release/fatuuse/ha-minridskola)](https://github.com/fatuuse/ha-minridskola/releases)
+[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
+[![Tests and checks](https://img.shields.io/github/check-runs/fatuuse/ha-minridskola/main?label=tests)](https://github.com/fatuuse/ha-minridskola/actions)
+[![Installs](https://img.shields.io/badge/dynamic/json?label=installs&query=%24.minridskola.total&url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json)](https://analytics.home-assistant.io/custom_integrations.json)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fww2.minridskola.se&label=minridskola.se)](https://ww2.minridskola.se)
+
 Follow riding lessons published on https://minridskola.se.
 
 Svenska: [README.sv.md](README.sv.md)
@@ -13,6 +20,8 @@ Svenska: [README.sv.md](README.sv.md)
 Every 2 days, plus 60 minutes before each lesson (lesson details and cancellations are read) and 30 minutes after it ends (attendance history is read). A routine refresh that would fall on a lesson day is skipped. Each refresh signs in and out. The Refresh button reads everything at once.
 
 ## Setup
+
+[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fatuuse&repository=ha-minridskola&category=integration)
 
 Requires Home Assistant 2026.9.0 or later.
 

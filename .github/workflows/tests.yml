@@ -5,13 +5,21 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Nightly, to catch breaking changes in new Home Assistant versions.
+  # Monthly (2nd at 05:47 UTC) against the latest Home Assistant, to catch
+  # API changes that break the integration.
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "47 5 2 * *"
+  workflow_dispatch:
 
 jobs:
   pytest:
+    name: pytest (Home Assistant ${{ matrix.homeassistant }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # "minimum" must match "homeassistant" in hacs.json.
+        homeassistant: ["minimum", "latest"]
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
@@ -22,5 +30,13 @@ jobs:
       - name: Install test dependencies
         run: uv sync --group test
 
+      - name: Use the minimum supported Home Assistant
+        if: matrix.homeassistant == 'minimum'
+        run: |
+          minimum=$(python3 -c "import json; print(json.load(open('hacs.json'))['homeassistant'])")
+          echo "Home Assistant $minimum"
+          # The plugin pins Home Assistant exactly, so uv picks the matching plugin.
+          uv pip install "homeassistant==$minimum" pytest-homeassistant-custom-component
+
       - name: Run pytest
-        run: uv run pytest --cov=custom_components --cov-report=term-missing
+        run: uv run --no-sync pytest --cov=custom_components --cov-report=term-missing
