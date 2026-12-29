@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -44,6 +45,7 @@ class FakeResponse:
     history: list[FakeResponse] = field(default_factory=list)
 
     async def text(self) -> str:
+        await asyncio.sleep(0)  # yield like real I/O, so fetches can interleave
         return self.body
 
     async def __aenter__(self) -> Self:
@@ -279,9 +281,10 @@ async def test_detail_redirect_to_other_tab_reads_details_tab() -> None:
     client = _client(session)
     weekly = await client.async_get_lessons()
     paths = session.paths()
-    assert paths.index(DETAIL) < paths.index(INFO) < paths.index(CANCELLATIONS)
+    assert paths.index(DETAIL) < paths.index(INFO)
     assert weekly[0].period_end is not None  # details parsed from the details tab
-    assert weekly[0].days  # cancellations parsed
+    assert weekly[0].days  # cancellations parsed from the redirected page
+    assert CANCELLATIONS not in paths  # not fetched a second time
     assert paths.count(DETAIL) == 1  # history reuses the selected lesson
     session.calls.clear()
     await client.async_get_lessons()
@@ -298,3 +301,28 @@ async def test_details_missing_still_reads_cancellations() -> None:
     session.calls.clear()
     await client.async_get_lessons()
     assert INFO in session.paths()  # not cached, tried again
+
+
+async def test_redirect_to_history_tab_still_reads_cancellations() -> None:
+    session = FakeSession(
+        _routes(
+            {
+                DETAIL: _page(_fixture("lekt_visa3.html")),
+                INFO: _page(_fixture("lekt_visa0.html")),
+            }
+        )
+    )
+    weekly = await _client(session).async_get_lessons()
+    assert CANCELLATIONS in session.paths()
+    assert weekly[0].days
+
+
+async def test_fetches_run_one_at_a_time() -> None:
+    session = FakeSession(_routes())
+    client = _client(session)
+    await asyncio.gather(client.async_get_lessons(), client.async_get_lessons())
+    paths = session.paths()
+    # Each fetch signs in, reads and signs out before the next one starts.
+    logins = [i for i, p in enumerate(paths) if p == "/Init_LoggaIn.aspx"]
+    assert len(logins) == 2
+    assert logins[1] > paths.index("/Exit_Utloggning.aspx")

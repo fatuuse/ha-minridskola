@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
 import time
 from collections import deque
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Final
 from urllib.parse import quote, urljoin
 
@@ -47,6 +48,7 @@ from .parsers import (
 )
 from .summaries import (
     Child,
+    DayStatus,
     HistoryEntry,
     LessonDetail,
     School,
@@ -106,6 +108,9 @@ class MinRidskolaClient:
         self._history_cache: tuple[HistoryEntry, ...] | None = None
         self._last_url = BASE_URL + "/"
         self._welcome_name: str | None = None
+        # One fetch at a time: the scheduled refresh, the refresh button and a
+        # debug dump share one cookie session and sign-in state.
+        self._lock = asyncio.Lock()
 
     @property
     def secrets(self) -> list[str]:
@@ -273,11 +278,12 @@ class MinRidskolaClient:
         Detail/cancellation pages and the history page are read only when asked
         for or not fetched yet; otherwise the cached result is used.
         """
-        try:
-            return await self._get_lessons(refresh_details, refresh_history)
-        finally:
-            if not keep_session:
-                await self.async_logout("fetch finished")
+        async with self._lock:
+            try:
+                return await self._get_lessons(refresh_details, refresh_history)
+            finally:
+                if not keep_session:
+                    await self.async_logout("fetch finished")
 
     async def _get_lessons(
         self, refresh_details: bool, refresh_history: bool
@@ -328,11 +334,13 @@ class MinRidskolaClient:
             # the account last showed (details, cancellations or history).
             body = await self._request("GET", detail_url)
             detail_opened = True
+            other_tab: str | None = None
             if not is_lesson_detail_page(body):
                 _LOGGER.debug(
                     "[fetch] %s: site opened another tab, reading the details tab",
                     w.lesson_id,
                 )
+                other_tab = body
                 body = await self._request("GET", PATH_LESSON_INFO)
             complete = True
             try:
@@ -345,12 +353,15 @@ class MinRidskolaClient:
                 # details are not cached and are tried again next time.
                 detail = LessonDetail()
                 complete = False
-            # Session-bound: shows the detail page opened just before.
+            # Session-bound: shows the lesson selected just before. When the site
+            # already redirected to this tab, that page is used instead.
+            ref = detail.period_start or datetime.now(UTC).date()
             try:
-                days = parse_cancellations(
-                    await self._request("GET", PATH_CANCELLATIONS),
-                    detail.period_start or datetime.now(UTC).date(),
-                )
+                days = self._cancellations_from(other_tab, ref)
+                if days is None:
+                    days = parse_cancellations(
+                        await self._request("GET", PATH_CANCELLATIONS), ref
+                    )
             except ParseError as err:
                 _LOGGER.debug(
                     "[parse] Cancellations not parsed for %s: %r", w.lesson_id, err
@@ -371,6 +382,20 @@ class MinRidskolaClient:
             enriched.append(with_detail(w, detail))
         history = await self._get_history(weekly, refresh_history, detail_opened)
         return [replace(w, history=history) for w in enriched]
+
+    @staticmethod
+    def _cancellations_from(
+        page: str | None, ref: date
+    ) -> tuple[tuple[date, DayStatus], ...] | None:
+        """Cancellations from a page already fetched, or None if it is another tab."""
+        if page is None:
+            return None
+        try:
+            days = parse_cancellations(page, ref)
+        except ParseError:
+            return None
+        _LOGGER.debug("[cache] Cancellations taken from the redirected page")
+        return days
 
     async def _get_history(
         self, weekly: list[WeeklyLesson], refresh: bool, detail_opened: bool

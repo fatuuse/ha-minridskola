@@ -276,7 +276,8 @@ def parse_cancellations(html: str, ref: date) -> tuple[tuple[date, DayStatus], .
 
     Status is 'closed' (red, 'stängd'), 'cancelled' (checkbox ticked), 'theory'
     (blue) or 'normal'. The labels carry no year, so it is derived from `ref`
-    (the lesson period start) and rolls over when the month number drops.
+    (the lesson period start, or today when that is unknown) and rolls over
+    when the month number drops.
     The ticked-checkbox form of a cancelled date has not been seen on a real
     page yet.
     """
@@ -303,16 +304,22 @@ def parse_cancellations(html: str, ref: date) -> tuple[tuple[date, DayStatus], .
         raise ParseError("No dates found on cancellations page")
     result: list[tuple[date, DayStatus]] = []
     year = ref.year
-    # Start from the reference month, so a first date in an earlier month (e.g.
-    # January for a period that started in November) belongs to the next year.
-    prev_month = ref.month
+    prev_month: int | None = None
     for css, input_attrs, label in items:
         text = htmllib.unescape(label).replace("\xa0", " ")
         m = _CANCEL_LABEL_RE.search(text)
         month = _MONTHS.get(m.group(2).lower()) if m else None
         if not m or month is None:
             raise ParseError(f"Cannot read date from cancellation label: {text!r}")
-        if prev_month and month < prev_month:
+        if prev_month is None:
+            # The first date lies within half a year of `ref`: January with a
+            # November reference is next year, November with a January one
+            # (today, when the period is unknown) is last year.
+            if month - ref.month > 6:
+                year -= 1
+            elif ref.month - month > 6:
+                year += 1
+        elif month < prev_month:
             year += 1
         prev_month = month
         day = date(year, month, int(m.group(1)))

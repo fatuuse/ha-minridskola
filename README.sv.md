@@ -1,5 +1,12 @@
 # Min Ridskola (Home Assistant)
 
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2026.9+-blue?logo=home-assistant)](https://www.home-assistant.io/)
+[![Release](https://img.shields.io/github/v/release/fatuuse/ha-minridskola)](https://github.com/fatuuse/ha-minridskola/releases)
+[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
+[![Tester och kontroller](https://img.shields.io/github/check-runs/fatuuse/ha-minridskola/main?label=tester)](https://github.com/fatuuse/ha-minridskola/actions)
+[![Installationer](https://img.shields.io/badge/dynamic/json?label=installationer&query=%24.minridskola.total&url=https%3A%2F%2Fanalytics.home-assistant.io%2Fcustom_integrations.json)](https://analytics.home-assistant.io/custom_integrations.json)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fww2.minridskola.se&label=minridskola.se)](https://ww2.minridskola.se)
+
 Följ ridlektioner som publiceras på https://minridskola.se.
 
 English: [README.md](README.md)
@@ -13,6 +20,8 @@ English: [README.md](README.md)
 Varannan dag, samt 60 minuter före varje lektion (lektionsdetaljer och avbokningar läses) och 30 minuter efter att den slutat (närvarohistoriken läses). En rutinuppdatering som skulle hamna på en lektionsdag hoppas över. Varje uppdatering loggar in och ut. Knappen Uppdatera läser om allt direkt.
 
 ## Installation
+
+[![Lägg till i HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fatuuse&repository=ha-minridskola&category=integration)
 
 Kräver Home Assistant 2026.9.0 eller senare.
 

@@ -1,6 +1,6 @@
 """Devices: one device per rider.
 
-Versions 0.3.3 to 0.3.4 put the rider as a child device under a parent device
+Version 0.3.3 put the rider as a child device under a parent device
 "Min Ridskola". That is undone here: after the entities have moved back to the
 rider's own device, the parent device (and with it the child device) is removed.
 """
