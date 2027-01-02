@@ -25,6 +25,19 @@ LOGIN_PAGE = (
 START_PAGE = (
     '<span id="ContentPlaceHolder1_labWelcomeBig">Välkommen <b>Test Child A!</b></span>'
 )
+# Landing page and hand-over as captured 2027-01-02 (no ViewState on these).
+LANDING_PAGE = (
+    '<form name="Default" method="post" action="Default2.aspx?LicNr=">'
+    '<input type="hidden" name="SavedLicNr" />'
+    '<input type="hidden" name="SavedUserPersNr" />'
+    '<input type="hidden" name="SavedUserPasswd" />'
+    "<script>document.Default.submit()</script></form>"
+)
+HANDOVER_PAGE = (
+    '<form name="Default" method="post" action="Default3.aspx?LicNr=1111-1111-1111">'
+    '<input type="hidden" name="SavedLicNr" />'
+    "<script>document.Default.submit()</script></form>"
+)
 SCHOOLS_PAGE = (
     '<td onclick="SaveLicNr(\'1111-1111-1111\')"><span class="Xe-Fet">'
     "Test Ridskola A</span>, TESTORT A</td>" + " " * 3000
@@ -94,6 +107,8 @@ def _page(body: str, status: int = 200) -> Route:
 
 def _routes(overrides: dict[str, Route] | None = None) -> dict[str, Route]:
     routes: dict[str, Route] = {
+        "/Default.aspx": _page(LANDING_PAGE),
+        "/Default2.aspx": _page(HANDOVER_PAGE),
         "/Default3.aspx": _page(LOGIN_PAGE),
         "/Init_LoggaIn.aspx": _page(START_PAGE),
         "/Exit_Utloggning.aspx": _page("<html>bye</html>"),
@@ -195,6 +210,31 @@ async def test_refresh_details_and_clear_cache() -> None:
     session.calls.clear()
     await client.async_get_lessons()
     assert HISTORY in session.paths()
+
+
+async def test_sign_in_follows_landing_and_hand_overs() -> None:
+    session = FakeSession(_routes())
+    await _client(session).async_get_lessons()
+    paths = session.paths()
+    assert paths[:4] == [
+        "/Default.aspx",
+        "/Default2.aspx",
+        "/Default3.aspx",
+        "/Init_LoggaIn.aspx",
+    ]
+    # The sign-in fields are sent on each hand-over, with the school and login.
+    _, _, data = session.calls[1]
+    assert data == {
+        "SavedLicNr": "1111-1111-1111",
+        "SavedUserPersNr": USERNAME,
+        "SavedUserPasswd": PASSWORD,
+    }
+
+
+async def test_sign_in_without_landing_form_raises_parse_error() -> None:
+    routes = _routes({"/Default.aspx": _page("<html>underhåll</html>")})
+    with pytest.raises(ParseError):
+        await _client(FakeSession(routes)).async_get_lessons()
 
 
 async def test_rejected_login_raises_auth_error() -> None:

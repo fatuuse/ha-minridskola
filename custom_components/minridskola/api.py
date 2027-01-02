@@ -23,10 +23,10 @@ from .const import (
     LOGIN_FIELD_USER,
     PATH_CANCELLATIONS,
     PATH_HISTORY,
+    PATH_LANDING,
     PATH_LESSON_DETAIL,
     PATH_LESSON_INFO,
     PATH_LESSONS,
-    PATH_LOGIN_PAGE,
     PATH_LOGIN_POST,
     PATH_LOGOUT,
     PATH_SCHOOLS,
@@ -190,12 +190,20 @@ class MinRidskolaClient:
     async def async_login(self) -> None:
         if not (self._username and self._password):
             raise AuthError("Missing credentials")
+        if not self.school_id:
+            raise AuthError("Missing school")
         _LOGGER.debug("[session] Signing in")
-        # 1) GET the school's login page (LicNr selects the school), 2) POST the
-        # ASP.NET form incl. __VIEWSTATE/__EVENTVALIDATION.
-        page = await self._request(
-            "GET", PATH_LOGIN_PAGE, params={"LicNr": self.school_id or ""}
-        )
+        # Landing page -> Default2 -> Default3?LicNr=<school>: two auto-submitted
+        # hand-overs that carry the sign-in fields. Default3 redirects to the
+        # ASP.NET form at Init_LoggaIn.aspx, which is posted below.
+        saved = {
+            "SavedLicNr": self.school_id,
+            "SavedUserPersNr": self._username,
+            "SavedUserPasswd": self._password,
+        }
+        page = await self._request("GET", PATH_LANDING)
+        for _ in range(2):
+            page = await self._post_autosubmit(page, saved)
         form = parse_hidden_fields(page)
         form.update(
             {
@@ -234,6 +242,13 @@ class MinRidskolaClient:
         self._welcome_name = parse_welcome_name(body)
         self._signed_in = True
         _LOGGER.debug("[session] Signed in")
+
+    async def _post_autosubmit(self, page: str, fields: dict[str, str]) -> str:
+        hop = parse_autosubmit_form(page)
+        if hop is None:
+            raise ParseError("Expected an auto-submit form during sign-in")
+        action, _hidden = hop
+        return await self._request("POST", urljoin(self._last_url, action), data=fields)
 
     async def _ensure_login(self) -> None:
         if not self._signed_in:

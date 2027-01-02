@@ -1,3 +1,7 @@
+## 0.4.5
+- Inloggning: följer nu sajtens nya start (startsida, Default2, Default3 och därefter inloggningsformuläret). Tidigare anrop till Default3 utan dessa steg gav en sida utan formulärets ViewState.
+- scripts/live_check.py: kontrollerar startsidan för inloggning (formfält) i stället för ViewState på Default3, som inte längre finns i början av inloggningen.
+
 ## 0.4.4
 - Före en lektion: misslyckas uppdateringen 60 min före start läser även nästa försök (15 min senare) lektionsuppgifter och avbokningar, så en avbokning samma dag inte missas.
 - Avbokningar: när sajten redan skickat vidare till fliken Avbokningar används den sidan i stället för att hämta den igen (ett anrop mindre).
