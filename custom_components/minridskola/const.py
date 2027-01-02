@@ -42,8 +42,14 @@ PATH_SCHOOLS: Final = (
 )
 SCHOOL_ID_PATTERN: Final = r"\d{4}-\d{4}-\d{4}"
 SCHOOLS_PLACEHOLDER_LICNR: Final = "0000-0000-0000"  # not a real school
-PATH_LOGIN_PAGE: Final = "/Default3.aspx"  # ?LicNr=<school id>
+# Sign-in as seen 2027-01-02 (HAR): the landing page auto-submits to Default2,
+# which auto-submits to Default3?LicNr=<school id> with the saved sign-in fields.
+# Default3 redirects to the ViewState form at Init_LoggaIn.aspx (PATH_LOGIN_POST).
+PATH_LANDING: Final = "/Default.aspx"
 PATH_LOGIN_POST: Final = "/Init_LoggaIn.aspx"
+LOGIN_LANDING_URL: Final = "https://minridskola.se/?Target=SelRs"
+LOGIN_LANDING_ACTION: Final = "Default2.aspx?LicNr=&Target=SelRs"
+LOGIN_LANDING_FIELDS: Final = ("SavedLicNr", "SavedUserPersNr", "SavedUserPasswd")
 PATH_LOGOUT: Final = "/Exit_Utloggning.aspx"
 PATH_START: Final = "/XenoWebb/Main_Start.aspx"
 PATH_LESSON_DETAIL: Final = (

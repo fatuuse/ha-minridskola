@@ -52,22 +52,18 @@ async def check_schools(session: aiohttp.ClientSession) -> str:
     return schools[0].school_id
 
 
-async def check_login_page(session: aiohttp.ClientSession, school_id: str) -> None:
-    status, url, body = await _get(
-        session, const.BASE_URL + const.PATH_LOGIN_PAGE, {"LicNr": school_id}
+async def check_login_page(session: aiohttp.ClientSession) -> None:
+    # The sign-in starts on the landing page (no ViewState); the ViewState page
+    # only appears after the credentials are posted.
+    status, url, body = await _get(session, const.LOGIN_LANDING_URL)
+    assert status == 200, f"sign-in landing page: HTTP {status}"
+    assert f'action="{const.LOGIN_LANDING_ACTION}"' in body, (
+        "sign-in landing page: form action missing"
     )
-    assert status == 200, f"sign-in page: HTTP {status}"
-    hidden = parsers.parse_hidden_fields(body)
-    for field in ("__VIEWSTATE", "__EVENTVALIDATION"):
-        assert field in hidden, f"sign-in page: hidden field {field} missing"
-    for field in (
-        const.LOGIN_FIELD_USER,
-        const.LOGIN_FIELD_PASS,
-        const.LOGIN_FIELD_SUBMIT,
-    ):
-        assert f'name="{field}"' in body, f"sign-in page: field {field} missing"
-    assert not parsers.parse_login_result(body), "sign-in page: looks signed in"
-    print(f"OK  sign-in page: form fields present ({url.split('?')[0]})")
+    for field in const.LOGIN_LANDING_FIELDS:
+        assert f'name="{field}"' in body, f"sign-in landing page: field {field} missing"
+    assert not parsers.parse_login_result(body), "sign-in landing page: looks signed in"
+    print(f"OK  sign-in landing page: form fields present ({url.split('?')[0]})")
 
 
 async def check_protected_page(session: aiohttp.ClientSession) -> None:
@@ -83,17 +79,14 @@ async def check_protected_page(session: aiohttp.ClientSession) -> None:
 async def main() -> int:
     failures = 0
     async with aiohttp.ClientSession(timeout=TIMEOUT, headers=HEADERS) as session:
-        school_id: str | None = None
         try:
-            school_id = await check_schools(session)
+            await check_schools(session)
         except (AssertionError, errors.ParseError, aiohttp.ClientError) as err:
             failures += 1
             print(f"FAIL {err}")
     # Fresh session (no cookies) for the sign-in and protected pages.
     async with aiohttp.ClientSession(timeout=TIMEOUT, headers=HEADERS) as session:
-        checks = [check_protected_page(session)]
-        if school_id:
-            checks.insert(0, check_login_page(session, school_id))
+        checks = [check_login_page(session), check_protected_page(session)]
         for check in checks:
             try:
                 await check
